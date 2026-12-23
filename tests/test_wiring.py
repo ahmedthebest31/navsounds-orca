@@ -62,7 +62,7 @@ class WiringTests(unittest.TestCase):
         self.module = importlib.import_module("navsounds_orca")
         self.played = []
 
-        def record(engine, path):
+        def record(engine, path, replace=True):
             self.played.append(path)
             engine.last_source = path
             return True

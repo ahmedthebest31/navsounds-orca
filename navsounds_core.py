@@ -97,6 +97,8 @@ DEFAULTS = {
     "say_states": True,
     "toggle_shortcut": "insert_shift_m",
     "sound_player": "",            # فاضي يعني اختيار تلقائي
+    # لاعب واحد بيفضل مفتوح بدل عملية جديدة لكل صوت.
+    "streaming_player": True,
     # الكتابة الكثيفة في السجل: مفتوحة وقت التشخيص بس.
     # مقفولة افتراضيًا عشان الإضافة ماتكتبش على القرص مع كل ضغطة.
     "verbose_log": False,
@@ -820,6 +822,127 @@ def build_command(player, path, volume=None):
     return None
 
 
+# ---------------------------------------------------------------------------
+# لاعب واحد بيفضل مفتوح
+# ---------------------------------------------------------------------------
+#
+# A player process per sound costs a fork, an exec and a device open every
+# time, and on a slow machine that is the difference between the sound arriving
+# with the movement and arriving after it. paplay reads raw samples from a
+# pipe, so one process stays open and every sound is a write to it.
+
+STREAM_COMMANDS = {
+    "paplay": [
+        "paplay",
+        "--raw",
+        "--format=s16le",
+        "--rate=48000",
+        "--channels=2",
+        "--latency-msec=30",
+    ],
+}
+
+_PCM_CACHE = {}
+
+
+def pcm_bytes(path):
+    """Return (samples, seconds) for a canonical wav, or None if unusable."""
+    cached = _PCM_CACHE.get(path)
+    if cached is not None:
+        return cached
+    try:
+        with wave.open(path, "rb") as handle:
+            if handle.getnchannels() != 2 or handle.getsampwidth() != 2:
+                return None
+            if handle.getframerate() != CANONICAL_FORMAT[2]:
+                return None
+            frames = handle.readframes(handle.getnframes())
+    except Exception:
+        return None
+    item = (frames, len(frames) / float(4 * CANONICAL_FORMAT[2]))
+    if len(_PCM_CACHE) > 512:
+        _PCM_CACHE.clear()
+    _PCM_CACHE[path] = item
+    return item
+
+
+class StreamPlayer(object):
+    """One player process kept open; every sound is written to it as samples."""
+
+    def __init__(self, player):
+        self.player = player
+        self.command = STREAM_COMMANDS.get(player)
+        self.process = None
+        self.busy_until = 0.0
+        self.broken = False
+
+    def supported(self):
+        return bool(self.command) and not self.broken
+
+    def _start(self):
+        self.process = subprocess.Popen(
+            self.command,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+
+    def alive(self):
+        return self.process is not None and self.process.poll() is None
+
+    def stop(self):
+        child, self.process = self.process, None
+        self.busy_until = 0.0
+        if child is None:
+            return
+        try:
+            if child.stdin is not None:
+                child.stdin.close()
+        except Exception:
+            pass
+        try:
+            if child.poll() is None:
+                child.terminate()
+        except Exception:
+            pass
+
+    def play(self, path, replace=True):
+        """Play a canonical wav. False means the fast path could not do it."""
+        item = pcm_bytes(path)
+        if item is None:
+            return False
+        frames, seconds = item
+        now = time.monotonic()
+        if replace and now < self.busy_until:
+            # A new sound replaces the one still playing, as the NVDA add-on
+            # does, so the stream restarts instead of queueing behind it.
+            self.stop()
+        if not self.alive():
+            try:
+                self._start()
+            except Exception:
+                self.broken = True
+                return False
+        try:
+            self.process.stdin.write(frames)
+            self.process.stdin.flush()
+        except Exception:
+            self.stop()
+            self.broken = True
+            return False
+        self.busy_until = now + seconds
+        return True
+
+
+def make_stream_player(player, config):
+    """The streaming player this configuration wants, or None."""
+    if not config.get("streaming_player", DEFAULTS["streaming_player"]):
+        return None
+    stream = StreamPlayer(player)
+    return stream if stream.supported() else None
+
+
 class SoundEngine(object):
     """بيحوّل الطلبات لأصوات ويشغّلها من غير ما يوقف أوركا."""
 
@@ -839,6 +962,7 @@ class SoundEngine(object):
         self.last_block = ""
         self._last_type_time = 0.0
         self.player = find_player(self.config.get("sound_player", ""))
+        self.stream = make_stream_player(self.player, self.config)
         self._nav_sounds = {}
         self._typing_sounds = []
         self.reload()
@@ -856,7 +980,9 @@ class SoundEngine(object):
         if stamp and stamp != self._config_stamp:
             self._config_stamp = stamp
             self.config = load_config(self.config_path)
+            self.stop()
             self.player = find_player(self.config.get("sound_player", ""))
+            self.stream = make_stream_player(self.player, self.config)
             self.reload()
             return True
         return False
@@ -886,6 +1012,8 @@ class SoundEngine(object):
     # -- تشغيل ------------------------------------------------------------
     def stop(self):
         """Stops the sound that is playing, if any."""
+        if self.stream is not None:
+            self.stream.stop()
         child = self._current
         self._current = None
         if child is None:
@@ -896,7 +1024,7 @@ class SoundEngine(object):
         except Exception:
             pass
 
-    def play_file(self, path):
+    def play_file(self, path, replace=True):
         """Plays a sound file. Returns True when it started, never raises.
 
         One sound at a time, like the NVDA add-on's single player: the new
@@ -907,6 +1035,8 @@ class SoundEngine(object):
             return False
         target = canonical_wav(path, self.config.get("volume", DEFAULTS["volume"]))
         self.last_source = path
+        if self.stream is not None and self.stream.play(target, replace=replace):
+            return True
         command = build_command(self.player, target)
         if not command:
             return False
@@ -944,7 +1074,9 @@ class SoundEngine(object):
             return False
         chosen = random.choice(self._typing_sounds)
         self.last_source = chosen
-        return self.play_file(chosen)
+        # Typing queues instead of cutting the previous click: at speed the
+        # restart would cost a process per key, which is what this avoids.
+        return self.play_file(chosen, replace=False)
 
     # -- قرار الصوت -------------------------------------------------------
     def arrow_file(self):

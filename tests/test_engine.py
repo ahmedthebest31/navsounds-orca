@@ -67,6 +67,9 @@ class EngineTests(unittest.TestCase):
         self.core.subprocess.Popen = fake_popen
         self.engine = navsounds_core.SoundEngine()
         self.engine.player = "paplay"
+        # The spawn path is what these tests are about; the streaming player
+        # has its own tests below.
+        self.engine.stream = None
         self.sound = self.write_wav("tone.wav", 440, 0.2, 22050)
 
     def tearDown(self):
@@ -163,6 +166,133 @@ class EngineTests(unittest.TestCase):
         self.assertFalse(config["say_roles"])
         self.assertTrue(config["say_states"])
         self.assertEqual(config["volume"], 30)
+
+
+class StreamPlayerTests(unittest.TestCase):
+    """The player that stays open instead of a process per sound."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="navsounds-stream-")
+        self._env = {key: os.environ.get(key) for key in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME")}
+        os.environ["XDG_CONFIG_HOME"] = self.tmp
+        os.environ["XDG_CACHE_HOME"] = os.path.join(self.tmp, "cache")
+        for name in ("navsounds_core",):
+            sys.modules.pop(name, None)
+        import navsounds_core
+
+        self.core = navsounds_core
+        self.spawned = []
+        self.written = []
+
+        class FakeStdin(object):
+            def __init__(self, sink):
+                self.sink = sink
+                self.closed = False
+
+            def write(self, data):
+                if self.closed:
+                    raise ValueError("closed")
+                self.sink.append(data)
+
+            def flush(self):
+                pass
+
+            def close(self):
+                self.closed = True
+
+        test = self
+
+        class StreamChild(object):
+            def __init__(self, command):
+                self.command = command
+                self.returncode = None
+                self.terminated = False
+                self.stdin = FakeStdin(test.written)
+
+            def poll(self):
+                return self.returncode
+
+            def terminate(self):
+                self.terminated = True
+                self.returncode = -15
+
+        def fake_popen(command, **_kwargs):
+            child = StreamChild(command)
+            test.spawned.append(child)
+            return child
+
+        self.core.subprocess.Popen = fake_popen
+        self.player = self.core.StreamPlayer("paplay")
+        self.sound = self.write_wav("tone.wav", 440, 0.05, 22050)
+
+    def tearDown(self):
+        for key, value in self._env.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def write_wav(self, name, frequency, seconds, rate, amplitude=20000):
+        path = os.path.join(self.tmp, name)
+        frames = int(rate * seconds)
+        samples = b"".join(
+            struct.pack("<h", int(amplitude * math.sin(2 * math.pi * frequency * i / rate)))
+            for i in range(frames))
+        with wave.open(path, "wb") as handle:
+            handle.setnchannels(1)
+            handle.setsampwidth(2)
+            handle.setframerate(rate)
+            handle.writeframes(samples)
+        return self.core.canonical_wav(path, 100)
+
+    def test_the_stream_command_reads_raw_samples(self):
+        command = self.player.command
+        self.assertIn("--raw", command)
+        self.assertIn("--format=s16le", command)
+        self.assertIn("--rate=48000", command)
+
+    def test_one_process_plays_many_sounds(self):
+        for _ in range(5):
+            self.assertTrue(self.player.play(self.sound, replace=False))
+        self.assertEqual(len(self.spawned), 1, "a process was spawned per sound")
+
+    def test_the_samples_carry_no_wav_header(self):
+        self.assertTrue(self.player.play(self.sound))
+        data = self.written[0]
+        self.assertNotEqual(data[:4], b"RIFF")
+        self.assertEqual(len(data) % 4, 0)
+
+    def test_a_new_sound_restarts_the_stream_when_one_is_playing(self):
+        self.assertTrue(self.player.play(self.sound))
+        self.assertTrue(self.player.play(self.sound))
+        self.assertEqual(len(self.spawned), 2)
+        self.assertTrue(self.spawned[0].terminated)
+
+    def test_typing_queues_instead_of_restarting(self):
+        self.assertTrue(self.player.play(self.sound, replace=False))
+        self.assertTrue(self.player.play(self.sound, replace=False))
+        self.assertEqual(len(self.spawned), 1)
+
+    def test_a_broken_stream_reports_failure_and_stops(self):
+        self.player.play(self.sound, replace=False)
+        self.spawned[0].stdin.close()
+        self.assertFalse(self.player.play(self.sound, replace=False))
+        self.assertTrue(self.player.broken)
+        self.assertFalse(self.player.supported())
+
+    def test_a_player_without_raw_support_is_not_used(self):
+        self.assertFalse(self.core.StreamPlayer("ffplay").supported())
+        self.assertIsNone(self.core.make_stream_player("ffplay", {"streaming_player": True}))
+
+    def test_the_engine_falls_back_when_the_stream_refuses(self):
+        engine = self.core.SoundEngine()
+        engine.player = "paplay"
+        engine.stream = self.player
+        self.player.broken = True
+        self.assertTrue(engine.play_file(self.sound))
+        self.assertEqual(len(self.spawned), 1, "the fallback player did not run")
+        self.assertEqual(self.spawned[0].command[0], "paplay")
 
 
 if __name__ == "__main__":
