@@ -1,0 +1,81 @@
+# Before 1.0
+
+Notes from the first real test: Ubuntu in a VM, Orca 51, installed from
+`fix/orca-46-51-support`. Nothing failed. These are the changes Ahmed asked for
+after that test, kept here so they are not lost between sessions.
+
+## 1. English everywhere, and the Arabic kept for now
+
+The installer's output, the add-on's spoken messages, the settings window, the
+explorer, the desktop entry and the log are all in Egyptian Arabic today.
+
+The decision for now is to keep them, because the Arabic helps the users who
+have it today, and there is no time to rewrite and re-check all of it before
+his own presentation. The plan for 1.0 is English in all of those places, with
+the Arabic kept only in `Navigation-Sound-Effects-ar.txt`, which is a document,
+not the program speaking.
+
+When that work starts, the log tags change too: `install.sh` and
+`navsounds_doctor.py` read the log with `grep` for `تركيز:`, `مؤشر:`, `كتابة:`,
+`اختيار:`, `مدير ملفات:`, `تحميل:` and `اختصار:`, so the reader and the writer
+have to move together.
+
+## 2. One installer command that needs nothing
+
+Installing today means a checkout (which needs git) and then `bash install.sh`,
+which prints seven steps and a page of output. The test machine had no git, so
+the checkout route failed before it started.
+
+What is wanted:
+
+- one command, fetched with `curl` or `wget`, no git and no manual unpacking;
+- it downloads the branch or release tarball, checks it, installs, and prints
+  `ok` when it worked;
+- the long output stays available behind a flag, not in the default path.
+
+The branch tarball route works without git today:
+
+	curl -fsSL https://github.com/ahmedthebest31/navsounds-orca/archive/refs/heads/fix/orca-46-51-support.tar.gz -o nso.tar.gz
+	tar xzf nso.tar.gz
+	cd navsounds-orca-fix-orca-46-51-support
+	bash install.sh
+
+That is three commands and a folder name to know, which is what the single
+command should hide.
+
+## 3. Role and ordering differences are not ours
+
+Some elements read differently from Windows Explorer: roles that arrive with
+different names, and the order of items inside a list. Ahmed tested this
+himself and the cause is Caja and the default file manager reporting roles and
+ordering their own way, not this add-on.
+
+Do not "fix" that in the hook code. If it is worth doing at all, it is a
+per-file-manager mapping, decided with evidence from each file manager, and it
+is not part of 1.0.
+
+## 4. Latency, which is now partly fixed
+
+The first test felt slower than the NVDA add-on. Part of that is the VM and the
+Neural Voices install, which is slow on its own; part of it was this add-on
+opening a new player process for every sound.
+
+What changed: `paplay` now stays open and reads raw samples from a pipe, so a
+sound is a write instead of a fork, an exec and a device open. Every other
+player (`pw-play`, `aplay`, `play`, `ffplay`) keeps the old path, and so does
+anything else if the stream fails, so nothing depends on the new path working.
+`"streaming_player": false` in the config turns it off.
+
+What is still open:
+
+- The before and after numbers have to come from a real desktop. Run
+  `python3 scripts/measure_latency.py` on the machine that feels slow, with the
+  same sound, and compare `new process per sound` with `stream player`. A
+  container with no sound server cannot answer this.
+- The first sound after Orca starts pays the process start once, because the
+  stream opens on demand. If that is noticeable, opening it during load is the
+  next step.
+- GStreamer through `gi` was considered and not taken: `python3-gi` does not
+  bring the GStreamer typelibs with it (`gir1.2-gstreamer-1.0` is a separate
+  package), so it would have added a dependency that the settings window does
+  not need, for the same saving the open pipe already gives.
