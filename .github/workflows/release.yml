@@ -1,0 +1,73 @@
+name: release
+
+# Pushing a tag is the only way to publish. Nothing here can be started by
+# hand, and nothing is published unless the tests, the checks and the
+# installer smoke have all passed on the exact commit being tagged.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    uses: ./.github/workflows/tests.yml
+
+  publish:
+    name: build and publish the release
+    needs: verify
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The tag is the promise about which version this is. If the code says
+      # something else, the release stops here.
+      - name: The tag matches the version in the code
+        run: python scripts/check_consistency.py --tag "$GITHUB_REF_NAME"
+
+      - name: Build the three release assets
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          mkdir -p dist
+          cp install.sh dist/navsounds-orca-install.sh
+          git archive --format=tar --prefix=navsounds-orca/ HEAD \
+            | gzip -9 > dist/navsounds-orca.tar.gz
+          (cd dist && sha256sum navsounds-orca.tar.gz > navsounds-orca.tar.gz.sha256)
+
+      # Everything below has to hold before anything is uploaded: three named
+      # assets, a checksum that is present, well formed and matching, and the
+      # installer inside the archive identical to the published one.
+      - name: Check the assets before publishing
+        run: |
+          set -euo pipefail
+          cd dist
+          test -s navsounds-orca-install.sh
+          test -s navsounds-orca.tar.gz
+          test -s navsounds-orca.tar.gz.sha256
+          grep -Eq '^[0-9a-f]{64}  navsounds-orca\.tar\.gz$' navsounds-orca.tar.gz.sha256
+          sha256sum -c navsounds-orca.tar.gz.sha256
+          tar tzf navsounds-orca.tar.gz | grep -qx 'navsounds-orca/install.sh'
+          tar xzf navsounds-orca.tar.gz -O navsounds-orca/install.sh \
+            | cmp -s - navsounds-orca-install.sh
+
+      - name: Install from the assets that are about to be published
+        run: bash scripts/smoke_install.sh --assets dist
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$GITHUB_REF_NAME" \
+            --verify-tag \
+            --title "Navigation Sound Effects for Orca $GITHUB_REF_NAME" \
+            --generate-notes \
+            dist/navsounds-orca-install.sh \
+            dist/navsounds-orca.tar.gz \
+            dist/navsounds-orca.tar.gz.sha256
