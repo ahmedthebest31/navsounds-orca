@@ -59,14 +59,16 @@ Do not "fix" that in the hook code. If it is worth doing at all, it is a
 per-file-manager mapping, decided with evidence from each file manager, and it
 is not part of 1.0.
 
-## 4. Latency, which is now partly fixed
+## 4. Latency
 
 The first test felt slower than the NVDA add-on. Part of that is the VM and the
-Neural Voices install, which is slow on its own; part of it was this add-on
-opening a new player process for every sound.
+Neural Voices install, which is slow on its own. The other cost we could see in
+the code was a player process for every sound, so that is what was removed.
 
 What changed: `paplay` now stays open and reads raw samples from a pipe, so a
-sound is a write instead of a fork, an exec and a device open. Every other
+sound is a write instead of a fork, an exec and a device open. No measurement
+has been taken on a machine with a working sound server yet, so this is a
+removed cost, not a demonstrated gain. Every other
 player (`pw-play`, `aplay`, `play`, `ffplay`) keeps the old path, and so does
 anything else if the stream fails, so nothing depends on the new path working.
 `"streaming_player": false` in the config turns it off.
@@ -84,3 +86,12 @@ What is still open:
   bring the GStreamer typelibs with it (`gir1.2-gstreamer-1.0` is a separate
   package), so it would have added a dependency that the settings window does
   not need, for the same saving the open pipe already gives.
+
+## 5. Defaults
+
+Two defaults changed after this round of testing, and no others:
+
+- Volume starts at 100, full scale, instead of 50. A saved configuration keeps
+  whatever volume it already has.
+- Typing sounds start off, unchecked in the settings, the same way the mouse
+  hover sounds start off. Turning them on is one checkbox.

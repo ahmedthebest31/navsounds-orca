@@ -90,7 +90,8 @@ def main():
 	print(f"whole file in a new process: {played:6.2f} ms (startup plus the sound)")
 	print()
 	print("the difference between the last two lines, minus the sound's own length,")
-	print("is what the open stream saves on every movement.")
+	print("is the cost the open stream avoids on every movement. Whether it is felt")
+	print("depends on the machine: this prints numbers, it does not promise any.")
 	return 0
 
 
