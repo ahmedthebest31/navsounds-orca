@@ -246,6 +246,24 @@ repository, the installer strips again while it copies, and a pack you import is
 stripped as it arrives. Only the format and the audio are kept, so a file plays
 exactly as it did before.
 
+## Pack authors
+
+A pack is a folder of wav files; the importer takes its name from the folder, and
+a pack you import lands in your own config folder. Ship it clean: the tags a
+recording tool writes into a wav (the RIFF `LIST`/`INFO` fields such as author,
+title and encoder, embedded `id3`, and `bext`) are stripped when the pack is
+imported, and the window tells the user how many files were cleaned.
+
+To clean a pack you already made, before you zip it:
+
+```sh
+python3 wav_meta.py strip path/to/mypack      # rewrite the files in place
+python3 wav_meta.py check path/to/mypack      # just report; exits 1 if any are left
+```
+
+Only the metadata chunks are dropped. The audio, the sample rate and the
+channel count are untouched, so the pack sounds exactly the same.
+
 ## Credits
 
 - The original NVDA add-on, its behaviour and its design: Ahmed Samy,
