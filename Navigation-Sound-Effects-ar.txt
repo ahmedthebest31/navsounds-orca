@@ -187,12 +187,15 @@ Insert + Alt + Shift + N
 والإدخال. الديليت والمسح مالهمش صوت كتابة، زي NVDA بالظبط، لأنهم
 مابيكتبوش حرف. المفاتيح مع Ctrl أو Alt أو مفتاح أوركا مالهاش صوت كتابة.
 
-فيه 12 حزمة مدمجة، كلها نفس حزم إضافة NVDA بأسمائها الأصلية:
+فيه 15 حزمة مدمجة: 12 حزمة من تصميم أحمد سامي، و3 حزم متولّدة بكود
+من make_packs.py. أسماء الحزم بتوصف الطابع اللي بتحاكيه، مش مصدر الصوت.
 
     1blueSwitch (الافتراضية)   2redSwitch       3brownSwitche
     Classic Typewriter         Perkins Braill   androidKeyboard1
     androidKeyboard2           iPhoneKeyboard   key1
     key2                       samsung1         samsung2
+
+    soft                       mechanical       typewriter   (متولّدة بكود)
 
 وفي اختيار إن أصوات الكتابة تشتغل جوه حقول الكتابة بس، مش في أي حتة.
 
@@ -278,23 +281,28 @@ Insert + Alt + Shift + N
 9. حزم الأصوات والاستيراد
 ========================================================================
 
-الحزم المدمجة، كلها بأسماء إضافة NVDA الأصلية ومن غير أي اختيار:
+الحزم المدمجة:
 
-    أصوات العناصر (5 حزم):  default، TalkBack، jieshuoSounds، kf، voiceover
-    أصوات الكتابة (12 حزمة): 1blueSwitch، 2redSwitch، 3brownSwitche،
-        Classic Typewriter، Perkins Braill، androidKeyboard1،
-        androidKeyboard2، iPhoneKeyboard، key1، key2، samsung1، samsung2
+    أصوات العناصر (8 حزم): default (الافتراضية)، voiceover، TalkBack،
+        jieshuoSounds، kf، و tones وwood وbells المتولّدة بكود
+    أصوات الكتابة (15 حزمة): 1blueSwitch (الافتراضية)، 2redSwitch،
+        3brownSwitche، Classic Typewriter، Perkins Braill، androidKeyboard1،
+        androidKeyboard2، iPhoneKeyboard، key1، key2، samsung1، samsung2،
+        و soft وmechanical وtypewriter المتولّدة بكود
 
-الأصوات دي هي أصوات إضافة Navigation Sound Effects بتاعة NVDA نفسها،
-من عمل أحمد سامي، مأخوذة من الإصدار 2.3.0. الملفات زي ما هي حرفيًا:
-مافيش أي معالجة للصوت، ولا تطبيع، ولا ليمتر، ولا تغيير في المستوى.
-الإضافة مرخّصة بـ GPL v2، وملف الرخصة موجود مع الإضافة باسم
+الأصوات دي من تصميم أحمد سامي، والأسماء بتوصف الطابع اللي الحزمة بتحاكيه
+مش مصدر الملفات: مفيش حزمة أصوات TalkBack أو VoiceOver منشورة من جوجل أو
+آبل والأصوات دي متاخدة منها. الحزم المتولّدة بكود بيعيد make_packs.py
+بناءها بنفس البصمة بالظبط.
+
+`packs.manifest` فيه بصمة كل ملف، والتثبيت بيتحقق منها قبل ما ينسخ أي
+حاجة. الإضافة مرخّصة بـ GPL v2، وملف الرخصة موجود مع الإضافة باسم
 LICENSE-navsounds-GPLv2.txt.
 
-بعض الحزم الصغيرة (زي TalkBack وvoiceover) مافيهاش صوت لكل الأدوار
-أصلا في الأصل. في الحالات دي الإضافة بترجع لصوت أقرب دور لو موجود
-في نفس الحزمة، ولو مفيش، العنصر ده بيبقى ساكت في الحزمة دي بس.
-في الحزمة الأساسية default كل دور له صوت.
+بعض الحزم الصغيرة (زي TalkBack وvoiceover) مافيهاش صوت لكل الأدوار. في
+الحالات دي الإضافة بترجع لصوت أقرب دور لو موجود في نفس الحزمة، ولو مفيش،
+العنصر ده بيبقى ساكت في الحزمة دي بس. في الحزمة الأساسية default كل دور
+له صوت، وفي الحزم المتولّدة بكود كمان.
 
 استيراد حزمة من zip
    1. من النافذة: استيراد حزمة من ملف zip

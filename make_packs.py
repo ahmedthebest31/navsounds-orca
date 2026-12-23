@@ -44,6 +44,13 @@ PITCH = {
     "halfchecked": 1245, "expanded": 1397,
     "collapsed": 1047, "readonly": 622, "required": 831,
     "disabled": 311, "invalidentry": 277,
+    # الأدوار والحالات اللي الإضافة بتطلبها ومالهاش درجة هنا لحد دلوقتي.
+    # كلها درجات مش مستخدمة فوق، عشان كل صوت يفضل مميّز بالودن.
+    "document": 370, "editbar": 1108, "menubutton": 942, "treeview": 510,
+    "tablecolumnheader": 505, "tablerow": 480, "tablerowheader": 472,
+    "tearoffmenu": 750, "togglebutton": 900,
+    "selected": 1350, "focused": 1290, "haspopup": 1260, "protected": 645,
+    "unavailable": 300, "halfpressed": 1150, "visited": 980,
 }
 
 # مدة كل صوت بالميلي ثانية (الأطول للعناصر المهمة)

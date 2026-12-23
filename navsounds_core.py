@@ -377,7 +377,7 @@ def default_pack(kind):
     packs = list_packs(kind)
     if not packs:
         return ""
-    preferred = {"nav": ("default",), "typing": ("1blueSwitch", "Classic Typewriter")}
+    preferred = {"nav": ("default",), "typing": ("1blueSwitch",)}
     for name in preferred.get(kind, ()):
         for pack in packs:
             if pack["name"] == name:

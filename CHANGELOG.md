@@ -63,6 +63,23 @@ Effects 2.3.0 for NVDA.
 - The add-on reports the features it could not install instead of silently
   loading half of them.
 
+### Changed
+
+- Six more packs ship alongside the original ones, generated from code by
+  `make_packs.py`: `tones`, `wood` and `bells` for elements and `soft`,
+  `mechanical` and `typewriter` for typing. The generator now covers every role
+  and state the add-on asks for. The default packs stay `default` for elements
+  and `1blueSwitch` for typing.
+
+### Notes
+
+- The bundled sound packs are the author's own recordings and designs. Their
+  names describe the style each one imitates, not the source of the audio: no
+  TalkBack or VoiceOver sound set was published by Google or Apple, and nothing
+  here is redistributed from those products. An earlier pass on this branch
+  removed the packs on the opposite assumption; that was wrong, and they are
+  back, byte for byte.
+
 ### Known limits
 
 - Orca 52 is not supported yet.

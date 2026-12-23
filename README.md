@@ -6,8 +6,10 @@ NVDA add-on by Ahmed Samy. Every element you move to plays a sound for its
 role and state, typing plays a keyboard sound, and the whole thing is switched
 on and off with one shortcut.
 
-This is the Linux side of the same add-on, with the same sounds, the same
-default packs and the same behaviour.
+This is the Linux side of the same add-on: the same behaviour, the same
+settings, the same shortcuts and the same sound packs, which are Ahmed's own
+recordings and designs. Six more packs, generated from code in this repository,
+ship alongside them.
 
 ## Status
 
@@ -217,10 +219,33 @@ sha256sum navsounds-orca.tar.gz > navsounds-orca.tar.gz.sha256
 The installer refuses to continue without the checksum file, so publish all
 three together.
 
+## Sounds
+
+The sound packs are Ahmed's own recordings and designs, made with REAPER and
+similar tools. Their names describe the style a pack imitates, not where the
+audio came from: there is no TalkBack or VoiceOver sound set published by Google
+or Apple that these are taken from.
+
+Eight element packs and fifteen typing packs ship with the add-on:
+
+- element sounds: `default`, `voiceover`, `TalkBack`, `jieshuoSounds` and `kf`,
+  and `tones`, `wood` and `bells`, which `make_packs.py` generates from code;
+- typing sounds: `1blueSwitch`, `2redSwitch`, `3brownSwitche`,
+  `Classic Typewriter`, `Perkins Braill`, `androidKeyboard1`, `androidKeyboard2`,
+  `iPhoneKeyboard`, `key1`, `key2`, `samsung1` and `samsung2`, and `soft`,
+  `mechanical` and `typewriter`, which `make_packs.py` generates from code.
+
+`packs.manifest` records the checksum of every bundled file, and the installer
+verifies each one before it copies anything. Running `python3 make_packs.py`
+rebuilds the generated packs byte for byte. A pack you import yourself lives in
+your own config folder and is never touched by an update.
+
 ## Credits
 
-- The original NVDA add-on, its behaviour and all the bundled sounds:
-  Ahmed Samy, https://github.com/ahmedthebest31/navsounds (version 2.3.0).
+- The original NVDA add-on, its behaviour and its design: Ahmed Samy,
+  https://github.com/ahmedthebest31/navsounds (version 2.3.0).
+- The sound packs: Ahmed's own recordings and designs. The six packs that
+  `make_packs.py` generates are built from code in this repository.
 - The first Orca prototype: Khaled El-Sharkawy, who released his part of it
   under the MIT licence, which is compatible with this one.
 
