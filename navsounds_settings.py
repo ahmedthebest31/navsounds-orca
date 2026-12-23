@@ -99,6 +99,7 @@ class SettingsWindow(object):
         self.window.connect("key-press-event", self.on_key)
 
         self.refresh_packs()
+        self._apply_conditional_state()
         self.say_where = Gtk.Label(label="ملف الإعدادات: %s" % core.config_path())
         self.say_where.set_xalign(0)
         self.say_where.set_line_wrap(True)
@@ -123,6 +124,7 @@ class SettingsWindow(object):
             pass
         grid.attach(label, 0, row, 1, 1)
         grid.attach(widget, 1, row, 1, 1)
+        return label
 
     # -- بناء الأجزاء -----------------------------------------------------
     def _build_elements(self):
@@ -194,12 +196,14 @@ class SettingsWindow(object):
 
         self.mouse_check = Gtk.CheckButton(label="أصوات مرور الماوس")
         self.mouse_check.set_active(self.config["mouse_sounds"])
+        self.mouse_check.connect("toggled", self.on_mouse_toggled)
         grid.attach(self.mouse_check, 0, row, 3, 1)
         row += 1
 
-        self.mouse_delay = Gtk.SpinButton.new_with_range(50, 3000, 50)
+        self.mouse_delay = Gtk.SpinButton.new_with_range(50, 2000, 50)
         self.mouse_delay.set_value(self.config["mouse_delay_ms"])
-        self.labelled(grid, "تأخير صوت الماوس (مللي ثانية):", row, self.mouse_delay)
+        self.mouse_delay_label = self.labelled(
+            grid, "تأخير صوت الماوس (مللي ثانية):", row, self.mouse_delay)
         return frame
 
     def _build_typing(self):
@@ -210,14 +214,15 @@ class SettingsWindow(object):
 
         self.typing_check = Gtk.CheckButton(label="تشغيل أصوات الكتابة")
         self.typing_check.set_active(self.config["typing_sounds"])
+        self.typing_check.connect("toggled", self.on_typing_toggled)
         grid.attach(self.typing_check, 0, row, 3, 1)
         row += 1
 
         self.typing_combo = Gtk.ComboBoxText()
-        self.labelled(grid, "حزمة الكتابة:", row, self.typing_combo)
-        preview = Gtk.Button(label="تجربة")
-        preview.connect("clicked", self.on_preview_typing)
-        grid.attach(preview, 2, row, 1, 1)
+        self.typing_label = self.labelled(grid, "حزمة الكتابة:", row, self.typing_combo)
+        self.typing_preview = Gtk.Button(label="تجربة")
+        self.typing_preview.connect("clicked", self.on_preview_typing)
+        grid.attach(self.typing_preview, 2, row, 1, 1)
         row += 1
 
         self.only_text_check = Gtk.CheckButton(
@@ -227,6 +232,25 @@ class SettingsWindow(object):
         row += 1
 
         return frame
+
+    def _typing_widgets(self):
+        return (self.typing_label, self.typing_combo, self.typing_preview,
+                self.only_text_check)
+
+    def _apply_conditional_state(self):
+        """يخفي أو يعطّل اللي مالوش لازمة، زي لوحة NVDA بالظبط."""
+        typing_on = self.typing_check.get_active()
+        for widget in self._typing_widgets():
+            widget.set_visible(typing_on)
+        mouse_on = self.mouse_check.get_active()
+        for widget in (self.mouse_delay_label, self.mouse_delay):
+            widget.set_sensitive(mouse_on)
+
+    def on_typing_toggled(self, *_):
+        self._apply_conditional_state()
+
+    def on_mouse_toggled(self, *_):
+        self._apply_conditional_state()
 
     def _build_shortcut(self):
         frame = Gtk.Frame(label="الاختصار")
