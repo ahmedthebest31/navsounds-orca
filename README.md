@@ -1,15 +1,34 @@
 # Navigation Sound Effects for Orca
 
 The [Orca](https://help.gnome.org/users/orca/stable/) screen reader port of
-[Navigation Sound Effects](https://github.com/ahmedthebest31/navsounds), the
-NVDA add-on by Ahmed Samy. Every element you move to plays a sound for its
-role and state, typing plays a keyboard sound, and the whole thing is switched
-on and off with one shortcut.
+[Navigation Sound Effects](https://github.com/ahmedthebest31/navsounds)
+(https://github.com/ahmedthebest31/navsounds), the NVDA add-on. Every element
+you move to plays a sound for its role and state, typing plays a keyboard
+sound, and the whole thing is switched on and off with one shortcut.
 
 This is the Linux side of the same add-on: the same behaviour, the same
-settings, the same shortcuts and the same sound packs, which are Ahmed's own
-recordings and designs. Six more packs, generated from code in this repository,
-ship alongside them.
+settings, the same shortcuts and the same sound packs. Six more packs,
+generated from code in this repository, ship alongside them.
+
+## Why navsounds?
+
+A screen reader tells you what an element is by saying it. That is accurate, and it is slow: a dialog with twenty controls costs twenty sentences, and by the fifteenth you stop listening.
+
+A sound says the same thing in a fraction of a second. A button sounds like a button, a heading like a heading, a checked box like a checked box, an edit field like an edit field. You learn the shape of a window by ear instead of by counting words, and the one thing that is different is the one thing that sounds different.
+
+What it changes in practice:
+
+- A list of forty items can be skimmed in seconds, because every item sounds like an item and the selected one sounds selected.
+- You can tell a checkbox from a button without waiting for the word.
+- Typing has a sound, so you hear a key register, and a different one when a field refuses it.
+- Hovering the mouse plays the same sounds on X11, so you are just as fast with it.
+- The whole app gets faster to use, not just shorter to hear: you reach what you want in one sound instead of one sentence.
+
+This add-on does not replace speech. Orca says everything it always said; the sound arrives with it, so you can move quickly and still have the words when you need them.
+
+The add-on is very customizable. Every group has its own switch: roles, states, mouse hover, and the typing sound. And because the sound already tells you the type and the state, you can turn off the spoken role and state in the settings, so the same thing does not reach you twice.
+
+The sounds come from packs you can swap or make yourself.
 
 ## Status
 
@@ -44,7 +63,7 @@ The script downloads the release archive and its SHA256 checksum, verifies the
 checksum, and only then installs. Nothing needs root; everything lands in your
 home directory.
 
-If you would rather pipe than save the script first, this does exactly the same:
+Piping the script into `bash` does the same:
 
 ```sh
 curl -fsSL https://github.com/ahmedthebest31/navsounds-orca/releases/latest/download/navsounds-orca-install.sh | bash
@@ -221,7 +240,7 @@ three together.
 
 ## Sounds
 
-The sound packs are Ahmed's own recordings and designs, made with REAPER and
+The sound packs are recorded and designed for this add-on, with REAPER and
 similar tools. Their names describe the style a pack imitates, not where the
 audio came from: there is no TalkBack or VoiceOver sound set published by Google
 or Apple that these are taken from.
@@ -264,15 +283,11 @@ python3 wav_meta.py check path/to/mypack      # just report; exits 1 if any are 
 Only the metadata chunks are dropped. The audio, the sample rate and the
 channel count are untouched, so the pack sounds exactly the same.
 
-## Credits
-
-- The original NVDA add-on, its behaviour and its design: Ahmed Samy,
-  https://github.com/ahmedthebest31/navsounds (version 2.3.0).
-- The sound packs: Ahmed's own recordings and designs. The six packs that
-  `make_packs.py` generates are built from code in this repository.
-- The first Orca prototype: Khaled El-Sharkawy, who released his part of it
-  under the MIT licence, which is compatible with this one.
-
 ## Licence
 
 GNU General Public License, version 2. See `LICENSE-navsounds-GPLv2.txt`.
+
+The add-on is a port of the Navigation Sound Effects NVDA add-on and follows
+its behaviour and its design. The six packs that `make_packs.py` generates are
+built from code in this repository. The first Orca prototype was released by
+Khaled El-Sharkawy under the MIT licence, which is compatible with this one.
