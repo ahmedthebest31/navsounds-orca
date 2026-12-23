@@ -850,6 +850,12 @@ class SoundEngine(object):
     def nav_names(self):
         return set(self._nav_sounds)
 
+    def has_state_sound(self, state_name):
+        """True when the current pack has a sound for the named state."""
+        name = (state_name or "").strip().lower()
+        name = STATE_ALIASES.get(name, name)
+        return bool(name) and name in self._nav_sounds
+
     # -- تشغيل ------------------------------------------------------------
     def _reap(self):
         alive = []
