@@ -10,6 +10,13 @@ Effects 2.3.0 for NVDA.
 
 ### Added
 
+- GitHub Actions on every push and pull request: the test suite on Python 3.10
+  to 3.14 under Xvfb, compilation, `shellcheck`, a consistency check between the
+  version, the Orca range, the installer's file list and the release asset names,
+  the sound pack manifest check, and an installer smoke test that installs,
+  reinstalls, removes and installs from a local release mirror.
+- A tag starting with `v` now runs all of that and then builds, verifies and
+  publishes the three release assets.
 - One compatibility layer (`navsounds_compat.py`) that detects what the running
   Orca provides instead of comparing versions, and supports Orca 46 to 51.
 - Shortcuts registered as real Orca commands where Orca has a command manager
@@ -32,6 +39,10 @@ Effects 2.3.0 for NVDA.
   README.
 
 ### Fixed
+
+- The installer exited 0 even when it refused to install, for example when Orca
+  is not installed, so a script that ran it could not tell. It now exits with
+  the status of the action.
 
 - The installer no longer deletes wav files from the folder the user unpacked.
   It replaces only its own installed folder, and the manifest is used to verify

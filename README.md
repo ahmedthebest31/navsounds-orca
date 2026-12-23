@@ -175,9 +175,34 @@ The tests run the compatibility layer and the add-on wiring against stand-in
 Orca 46, 47, 49, 50, 51 and 52 modules. They do not need Orca, a display or an
 audio device. They are not a substitute for trying the build on a real desktop.
 
+### Continuous integration
+
+Every push and every pull request runs three jobs, all on Ubuntu:
+
+- the whole test suite on Python 3.10, 3.11, 3.12, 3.13 and 3.14, under Xvfb,
+  so the settings-window tests really open a window instead of skipping;
+- the checks: every module compiles, every shell script parses and passes
+  `shellcheck`, `scripts/check_consistency.py` proves the version and the Orca
+  range agree everywhere they are written down, `packs_check.py verify` proves
+  the bundled sounds still match `packs.manifest`, and the suite runs once more
+  with no display;
+- `scripts/smoke_install.sh`, which installs into a throwaway home with a fake
+  `orca`, then reinstalls, asks for status, removes, and installs from a local
+  release mirror, including a tampered archive and a missing checksum.
+
+What none of that can prove is how the add-on behaves inside a real Orca. No
+runner has Orca, a desktop or an audio device, so the last word is still a
+person on a real machine.
+
 ## Releasing
 
-A release publishes three assets, all built from the repository root:
+Pushing a tag that starts with `v` publishes the release, and nothing else does.
+The workflow runs the whole test suite and the checks first, compares the tag
+with the version in the code, builds the three assets below, verifies them,
+installs from them, and only then uploads them. There is nothing to do by hand.
+
+The same three assets can be built by hand when you need them offline. A release
+publishes three assets, all built from the repository root:
 
 - `navsounds-orca-install.sh`, this repository's `install.sh`;
 - `navsounds-orca.tar.gz`, the repository contents inside a `navsounds-orca/`
