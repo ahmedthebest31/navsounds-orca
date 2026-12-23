@@ -26,6 +26,11 @@ wav في packs مش موجود فيه بيبقى ملف قديم من نسخة �
     python3 packs_check.py verify <root>   فحص من غير حذف (للـ doctor)
     python3 packs_check.py copy   <root> <dest>  ينسخ ملفات المانيفست بس
     python3 packs_check.py make   <root>   يعيد بناء المانيفست
+    python3 packs_check.py strip  <root>   بيشيل ميتاداتا الـRIFF من كل ملفات packs
+
+كل ملف صوت لازم يبقى من غير ميتاداتا: مفيش IART ولا INAM ولا اسم برنامج
+ولا تاريخ. النسخ بيشيلها وهو بينسخ، والاستيراد بيشيلها وهو بيستورد،
+والفحص بيفشل لو لقى ملف فيه ميتاداتا.
 
 مفيش أمر بيحذف أي ملف. التثبيت بيمسح مجلد الإضافة المثبت ويعيد بناءه،
 ومابيلمسش لا مجلد المصدر ولا ملفات المستخدم.
@@ -34,6 +39,8 @@ wav في packs مش موجود فيه بيبقى ملف قديم من نسخة �
 import hashlib
 import os
 import sys
+
+import wav_meta
 
 MANIFEST_NAME = "packs.manifest"
 
@@ -85,6 +92,34 @@ def all_pack_files(root):
     return sorted(found)
 
 
+def tagged(root):
+    """يرجّع [(مسار نسبي، أسماء الأجزاء)] لكل ملف فيه ميتاداتا."""
+    found = []
+    for rel in all_pack_files(root):
+        full = os.path.join(project_root(root), rel)
+        try:
+            with open(full, "rb") as handle:
+                names = wav_meta.metadata_in(handle.read())
+        except OSError:
+            continue
+        if names:
+            found.append((rel, names))
+    return found
+
+
+def strip_all(root):
+    """بيشيل الميتاداتا من كل ملفات packs في المكان. يرجّع (الملفات، الأجزاء)."""
+    files = 0
+    names = []
+    for rel in all_pack_files(root):
+        full = os.path.join(project_root(root), rel)
+        removed = wav_meta.strip_file(full)
+        if removed:
+            files += 1
+            names.extend(removed)
+    return files, names
+
+
 def verify(root):
     """فحص بس. يرجّع (الزيادة، الناقص، البصمات الغلط)."""
     entries = read_manifest(root)
@@ -132,8 +167,10 @@ def copy(src_root, dst_root):
             continue
         try:
             os.makedirs(os.path.dirname(dst), exist_ok=True)
-            with open(src, "rb") as reader, open(dst, "wb") as writer:
-                writer.write(reader.read())
+            with open(src, "rb") as reader:
+                data, _removed = wav_meta.strip_bytes(reader.read())
+            with open(dst, "wb") as writer:
+                writer.write(data)
         except OSError:
             missing.append(rel)
             continue
@@ -156,10 +193,14 @@ def main(argv):
             print("مشكلة: ملف رسمي ناقص: %s" % rel)
         for rel in wrong:
             print("مشكلة: بصمة مختلفة: %s" % rel)
+        tagged_files = tagged(root)
+        for rel, names in tagged_files:
+            print("مشكلة: ميتاداتا في ملف صوت: %s (%s)" % (rel, ", ".join(names)))
         total = len(read_manifest(root))
-        print("الملفات الرسمية: %d، الزيادة: %d، الناقص: %d، البصمات الغلط: %d"
-              % (total, len(extra), len(missing), len(wrong)))
-        return 0 if not (extra or missing or wrong) else 1
+        print("الملفات الرسمية: %d، الزيادة: %d، الناقص: %d، البصمات الغلط: %d،"
+              " فيها ميتاداتا: %d"
+              % (total, len(extra), len(missing), len(wrong), len(tagged_files)))
+        return 0 if not (extra or missing or wrong or tagged_files) else 1
     if action == "copy":
         if len(argv) < 4:
             print(__doc__.strip())
@@ -173,6 +214,11 @@ def main(argv):
         print("الملفات الرسمية: %d، اتنسخوا: %d، الناقص: %d، البصمات الغلط: %d"
               % (len(read_manifest(root)), copied, len(missing), len(wrong)))
         return 0 if not (missing or wrong) else 1
+    if action == "strip":
+        files, names = strip_all(root)
+        print("اتشالت الميتاداتا من %d ملف (%d جزء)" % (files, len(names)))
+        return 0
+
     if action == "make":
         print("اتكتب المانيفست بعدد %d ملف" % make(root))
         return 0

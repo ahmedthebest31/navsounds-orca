@@ -79,6 +79,16 @@ jobs:
       - name: The bundled sounds match packs.manifest
         run: python packs_check.py verify .
 
+      # The repository's copies have to be exactly what would ship: already
+      # stripped, and the manifest already up to date. If either drifts, this
+      # fails.
+      - name: The repository's packs are already stripped and recorded
+        run: |
+          set -euo pipefail
+          python packs_check.py strip .
+          python packs_check.py make .
+          git diff --exit-code
+
       - name: The suite also passes on a machine with no display
         run: python -m unittest discover -s tests
 

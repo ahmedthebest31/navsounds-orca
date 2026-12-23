@@ -31,6 +31,7 @@ import tempfile
 import time
 import wave
 import zipfile
+import wav_meta
 
 # Based on Navigation Sound Effects 2.3.0 for NVDA.
 VERSION = "1.0.0"
@@ -1151,8 +1152,13 @@ def import_pack(zip_path, kind=None, root=None):
             extension = os.path.splitext(info.filename)[1].lower()
             destination = os.path.join(target, _safe_name(stem) + extension)
             try:
-                with archive.open(info) as source, open(destination, "wb") as sink:
-                    shutil.copyfileobj(source, sink)
+                with archive.open(info) as source:
+                    data = source.read()
+                # الأصوات بتتخزن من غير ميتاداتا، زي الحزم المدمجة بالظبط.
+                if extension == ".wav":
+                    data, _removed = wav_meta.strip_bytes(data)
+                with open(destination, "wb") as sink:
+                    sink.write(data)
                 written += 1
             except Exception:
                 continue

@@ -71,6 +71,14 @@ Effects 2.3.0 for NVDA.
   and state the add-on asks for. The default packs stay `default` for elements
   and `1blueSwitch` for typing.
 
+- Every bundled sound file ships without the metadata a wav can carry. A new
+  `wav_meta.py` removes the RIFF metadata chunks (the `LIST`/`INFO` tags such as
+  IART, INAM and ISFT, embedded `id3` tags and `bext`), `packs_check.py strip`
+  applies it to the repository, the installer strips again while copying, and an
+  imported pack is stripped as it arrives. The audio is untouched: all 412 files
+  decode to the same frames before and after, and `packs_check.py verify` now
+  fails if metadata ever comes back.
+
 ### Notes
 
 - The bundled sound packs are the author's own recordings and designs. Their

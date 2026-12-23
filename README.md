@@ -240,6 +240,12 @@ verifies each one before it copies anything. Running `python3 make_packs.py`
 rebuilds the generated packs byte for byte. A pack you import yourself lives in
 your own config folder and is never touched by an update.
 
+Every file ships without the metadata a wav can carry: an author, a title, the
+encoder, a date. `packs_check.py strip` removes those chunks from the
+repository, the installer strips again while it copies, and a pack you import is
+stripped as it arrives. Only the format and the audio are kept, so a file plays
+exactly as it did before.
+
 ## Credits
 
 - The original NVDA add-on, its behaviour and its design: Ahmed Samy,

@@ -38,7 +38,7 @@ CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/navsounds-orca"
 DESKTOP_FILE="$DATA/applications/navsounds-orca-settings.desktop"
 BEGIN="# >>> navsounds-orca >>>"
 END="# <<< navsounds-orca <<<"
-FILES="navsounds_compat.py navsounds_core.py navsounds_orca.py navsounds_settings.py navsounds_explorer.py navsounds_doctor.py navsounds_samples.py make_packs.py packs_check.py"
+FILES="navsounds_compat.py navsounds_core.py navsounds_orca.py navsounds_settings.py navsounds_explorer.py navsounds_doctor.py navsounds_samples.py wav_meta.py make_packs.py packs_check.py"
 REPO_SLUG="ahmedthebest31/navsounds-orca"
 # مكان الإصدارات. المتغيّر ده للتجربة والمرايا، ومش محتاج يتغيّر للمستخدم.
 RELEASE_BASE="${NAVSOUNDS_RELEASE_BASE:-https://github.com/$REPO_SLUG/releases}"

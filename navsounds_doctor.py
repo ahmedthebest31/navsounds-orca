@@ -167,8 +167,16 @@ def check_manifest(report):
         report.bad("فيه %d ملف بصمتهم مختلفة عن الأصل." % len(wrong))
         for rel in wrong[:10]:
             report.note("   %s" % rel)
-    if not (extra or missing or wrong):
-        report.ok("ملفات الأصوات مطابقة للقايمة الرسمية (%d ملف)."
+    try:
+        tagged = packs_check.tagged(root)
+    except Exception:
+        tagged = []
+    if tagged:
+        report.bad("فيه %d ملف صوت فيه ميتاداتا." % len(tagged))
+        for rel, names in tagged[:10]:
+            report.note("   %s (%s)" % (rel, ", ".join(names)))
+    if not (extra or missing or wrong or tagged):
+        report.ok("ملفات الأصوات مطابقة للقايمة الرسمية (%d ملف)، ومن غير ميتاداتا."
                   % len(packs_check.read_manifest(root)))
 
 
