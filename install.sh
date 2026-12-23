@@ -161,8 +161,11 @@ bootstrap() {
         exit 1
     fi
     say "البصمة تمام. بثبّت من $tmp/$ASSET_NAME"
-    NAVSOUNDS_BOOTSTRAPPED=1 bash "$tmp/$ASSET_NAME/install.sh" "$ACTION" \
-        $([ "$INSTALL_DEPS" -eq 1 ] && printf '%s' "--install-deps")
+    if [ "$INSTALL_DEPS" -eq 1 ]; then
+        NAVSOUNDS_BOOTSTRAPPED=1 bash "$tmp/$ASSET_NAME/install.sh" "$ACTION" --install-deps
+    else
+        NAVSOUNDS_BOOTSTRAPPED=1 bash "$tmp/$ASSET_NAME/install.sh" "$ACTION"
+    fi
     status=$?
     exit $status
 }
@@ -785,4 +788,5 @@ PYEOF
         ;;
 esac
 
-exit 0
+# بنخرج بحالة العملية نفسها: تثبيت اترفض لازم يبان فاشل للسكربت اللي شغّله.
+exit $?
