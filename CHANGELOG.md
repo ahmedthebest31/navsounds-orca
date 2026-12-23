@@ -22,6 +22,14 @@ Effects 2.3.0 for NVDA.
 - Tests that run the compatibility layer and the add-on wiring against stand-in
   Orca 46, 47, 49, 50, 51 and 52 modules.
 - English README and this changelog. GPLv2 headers in every source file.
+- Buttons for the sound store, the imported themes folder and the bundled
+  sounds folder, as in the NVDA add-on's panel.
+- The typing options hide when typing sounds are off, and the mouse delay greys
+  out when mouse sounds are off.
+- One-line installation from a release: the installer downloads the archive and
+  its SHA256 checksum, verifies it and installs. `--version` pins a release.
+  The zip stays as the offline path. A separate Uninstallation section in the
+  README.
 
 ### Fixed
 
@@ -32,6 +40,10 @@ Effects 2.3.0 for NVDA.
   `orca-customizations.py`; it removes only its own block and an old import.
 - One press of `Insert+Shift+M` switches the element sounds and leaves the
   typing sounds alone. The double press still toggles typing.
+- One sound at a time: a new sound stops the one playing instead of stacking on
+  top of it, matching the NVDA add-on's single player.
+- The installer refuses to run without Orca, and `--version` is only accepted
+  for install.
 - Say element roles (off by default) and say element states (on by default)
   match the NVDA add-on. The prototype's single "hide the role name" switch is
   migrated to the new setting.

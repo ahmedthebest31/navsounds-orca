@@ -30,27 +30,81 @@ missing feature is visible instead of silent.
 
 ## Installation
 
+### One command
+
 ```sh
+curl -fsSLO https://github.com/ahmedthebest31/navsounds-orca/releases/latest/download/navsounds-orca-install.sh
+bash navsounds-orca-install.sh
+orca --replace
+```
+
+The script downloads the release archive and its SHA256 checksum, verifies the
+checksum, and only then installs. Nothing needs root; everything lands in your
+home directory.
+
+If you would rather pipe than save the script first, this does exactly the same:
+
+```sh
+curl -fsSL https://github.com/ahmedthebest31/navsounds-orca/releases/latest/download/navsounds-orca-install.sh | bash
+```
+
+To install a named release instead of the latest one:
+
+```sh
+curl -fsSLO https://github.com/ahmedthebest31/navsounds-orca/releases/latest/download/navsounds-orca-install.sh
+bash navsounds-orca-install.sh install --version 1.0.0
+```
+
+### From a downloaded archive, offline
+
+If you already have a release archive or a checkout, unpack it and run the
+installer from inside the folder. Nothing is downloaded in that case.
+
+```sh
+tar xzf navsounds-orca-1.0.0.tar.gz     # or unzip a zip
 cd navsounds-orca
 bash install.sh
 orca --replace
 ```
 
-`install.sh` copies the add-on to `~/.local/share/orca/navsounds-orca`, adds one
-line to `~/.local/share/orca/orca-customizations.py` (with a backup first),
-and creates `navsounds-settings` and `navsounds-explorer` in `~/.local/bin`
-plus a menu entry.
+### What the installer does
 
-It never deletes anything of yours: it replaces only its own folder, and
-removes only its own line from the customizations file. Missing helper packages
-are reported with the exact command; `bash install.sh install --install-deps`
-installs them on request.
+- Checks that Orca is installed, prints the version it found next to the
+  supported range, and warns when that version is outside it.
+- Checks for an audio player and for GTK and Atspi, and prints the exact
+  command for anything missing. `bash install.sh install --install-deps` asks
+  before installing them.
+- Copies the add-on into `~/.local/share/orca/navsounds-orca`, replacing only
+  that folder.
+- Adds one marked block to `~/.local/share/orca/orca-customizations.py`, with a
+  backup first and a rollback if the file would end up broken.
+- Creates `navsounds-settings` and `navsounds-explorer` in `~/.local/bin` and a
+  menu entry.
+
+It never deletes anything of yours, and it does not touch your settings or your
+imported packs.
+
+The same script takes other actions, whether you run it from a folder or
+download it again:
 
 ```sh
-bash install.sh status     # what is installed, and which Orca
-bash install.sh remove     # uninstall; your settings and imported packs stay
-bash install.sh doctor     # full check, including the Orca version
+bash navsounds-orca-install.sh status     # what is installed, and which Orca
+bash navsounds-orca-install.sh doctor     # full check, including the Orca version
 ```
+
+## Uninstallation
+
+```sh
+bash navsounds-orca-install.sh remove
+orca --replace
+```
+
+From an unpacked folder the same command is `bash install.sh remove`.
+
+That removes the add-on folder, its block from `orca-customizations.py`, the
+two commands and the menu entry. Your settings and imported sound packs stay in
+`~/.config/navsounds-orca`; delete that folder yourself if you want them gone
+too.
 
 ## Settings
 
@@ -66,8 +120,13 @@ Everything is saved to `~/.config/navsounds-orca/config.json`.
 - Mouse hover sounds and their delay (X11 only).
 - Object sounds, arrow-key sounds, typing sounds, and a master switch.
 - Import a sound pack from a zip file.
+- Buttons for the sound store page, the imported themes folder and the bundled
+  sounds folder.
 - Sound explorer (`Insert+Alt+L`): plays every role's sound by name, so you can
   tell which sound is wrong.
+
+The typing options hide when typing sounds are off, and the mouse delay greys
+out when mouse sounds are off, the same way the NVDA add-on's panel behaves.
 
 ## Shortcuts
 
@@ -115,6 +174,23 @@ python3 -m unittest discover -s tests
 The tests run the compatibility layer and the add-on wiring against stand-in
 Orca 46, 47, 49, 50, 51 and 52 modules. They do not need Orca, a display or an
 audio device. They are not a substitute for trying the build on a real desktop.
+
+## Releasing
+
+A release publishes three assets, all built from the repository root:
+
+- `navsounds-orca-install.sh`, this repository's `install.sh`;
+- `navsounds-orca.tar.gz`, the repository contents inside a `navsounds-orca/`
+  folder;
+- `navsounds-orca.tar.gz.sha256`, the `sha256sum` output for that tarball.
+
+```sh
+tar czf navsounds-orca.tar.gz -C .. navsounds-orca
+sha256sum navsounds-orca.tar.gz > navsounds-orca.tar.gz.sha256
+```
+
+The installer refuses to continue without the checksum file, so publish all
+three together.
 
 ## Credits
 
