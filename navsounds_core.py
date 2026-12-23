@@ -72,7 +72,10 @@ DEFAULTS = {
     "arrow_sound": "auto",
     "volume": 50,                  # زي NVDA بالظبط: 50 = نص شدة الملف
     "double_press": "typing",      # الضغط مرتين: "typing" أو "role"
-    "suppress_role_speech": False, # إخفاء اسم الدور من الكلام عند وجود صوت
+    # زي NVDA بالظبط: اسم الدور مابيتقالش لما يبقى للعنصر صوت، والحالات
+    # بتتقال زي ما هي. الاتنين قابلين للتغيير من الإعدادات.
+    "say_roles": False,
+    "say_states": True,
     "toggle_shortcut": "insert_shift_m",
     "sound_player": "",            # فاضي يعني اختيار تلقائي
     # الكتابة الكثيفة في السجل: مفتوحة وقت التشخيص بس.
@@ -186,6 +189,12 @@ def normalize(config):
     if legacy in LEGACY_SHORTCUTS:
         config = dict(config)
         config["toggle_shortcut"] = LEGACY_SHORTCUTS[legacy]
+    # الإصدارات الأولى كان فيها خيار واحد لإخفاء الدور. بنحوّله للخيارين
+    # الجديدين بدل ما القيمة القديمة تتشال في صمت.
+    if "suppress_role_speech" in config:
+        config = dict(config)
+        old = _as_bool(config.pop("suppress_role_speech"), False)
+        config.setdefault("say_roles", not old)
     for key, default in DEFAULTS.items():
         if key not in config:
             continue

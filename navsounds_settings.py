@@ -135,6 +135,18 @@ class SettingsWindow(object):
         grid.attach(self.arrow_check, 0, row, 3, 1)
         row += 1
 
+        self.roles_check = Gtk.CheckButton(
+            label="قول اسم الدور مع الصوت")
+        self.roles_check.set_active(self.config["say_roles"])
+        grid.attach(self.roles_check, 0, row, 3, 1)
+        row += 1
+
+        self.states_check = Gtk.CheckButton(
+            label="قول حالة العنصر مع الصوت")
+        self.states_check.set_active(self.config["say_states"])
+        grid.attach(self.states_check, 0, row, 3, 1)
+        row += 1
+
         self.explore_button = Gtk.Button(label="استكشاف الأصوات: اسمع كل دور")
         self.explore_button.connect("clicked", self.on_explore)
         grid.attach(self.explore_button, 0, row, 3, 1)
@@ -181,10 +193,6 @@ class SettingsWindow(object):
         grid.attach(self.only_text_check, 0, row, 3, 1)
         row += 1
 
-        self.suppress_check = Gtk.CheckButton(
-            label="إخفاء اسم الدور من الكلام لما يكون للعنصر صوت")
-        self.suppress_check.set_active(self.config["suppress_role_speech"])
-        grid.attach(self.suppress_check, 0, row, 3, 1)
         return frame
 
     def _build_shortcut(self):
@@ -357,7 +365,8 @@ class SettingsWindow(object):
         config["mouse_delay_ms"] = int(self.mouse_delay.get_value())
         config["typing_sounds"] = self.typing_check.get_active()
         config["typing_only_in_text"] = self.only_text_check.get_active()
-        config["suppress_role_speech"] = self.suppress_check.get_active()
+        config["say_roles"] = self.roles_check.get_active()
+        config["say_states"] = self.states_check.get_active()
         config["volume"] = int(self.volume.get_value())
         index = self.shortcut_combo.get_active()
         if 0 <= index < len(self.shortcut_order):

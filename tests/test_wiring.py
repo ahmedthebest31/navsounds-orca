@@ -124,6 +124,18 @@ class WiringTests(unittest.TestCase):
         self.assertEqual(generator._generate_accessible_role(make_object("push button")), [])
         self.assertEqual(generator._generate_accessible_role(make_object("paragraph")), ["role"])
 
+    def test_states_are_spoken_by_default(self):
+        generator = self.orca.speech_generator.SpeechGenerator()
+        self.assertEqual(generator._generate_state_checked(make_object("check box", ("checked",))),
+                         ["checked"])
+
+    def test_states_can_be_silenced(self):
+        engine = self.module.engine()
+        engine.config["say_states"] = False
+        engine.save()
+        generator = self.orca.speech_generator.SpeechGenerator()
+        self.assertEqual(generator._generate_state_checked(make_object("check box", ("checked",))), [])
+
     def test_uninstall_leaves_orca_alone(self):
         bridge = self.module._bridge
         bridge.uninstall()
@@ -168,6 +180,18 @@ class WiringTestsOrca46(WiringTests):
         engine.save()
         commands["navsounds-toggle-double"]["function"](None, None)
         self.assertFalse(self.module.engine().config["typing_sounds"])
+
+    def test_states_are_spoken_by_default(self):
+        generator = self.orca.speech_generator.SpeechGenerator()
+        self.assertEqual(generator._generateCheckedState(make_object("check box", ("checked",))),
+                         ["checked"])
+
+    def test_states_can_be_silenced(self):
+        engine = self.module.engine()
+        engine.config["say_states"] = False
+        engine.save()
+        generator = self.orca.speech_generator.SpeechGenerator()
+        self.assertEqual(generator._generateCheckedState(make_object("check box", ("checked",))), [])
 
     def test_role_speech_is_dropped_when_a_sound_plays(self):
         generator = self.orca.speech_generator.SpeechGenerator()
