@@ -32,6 +32,9 @@ import gi  # noqa: E402
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk  # noqa: E402
 
+# نفس صفحة المتجر اللي في إضافة NVDA.
+STORE_URL = "https://ahmedthebest31.github.io/navsounds/store/"
+
 
 def pack_label(pack):
     if pack["builtin"]:
@@ -162,6 +165,19 @@ class SettingsWindow(object):
             label="قول حالة العنصر مع الصوت")
         self.states_check.set_active(self.config["say_states"])
         grid.attach(self.states_check, 0, row, 3, 1)
+        row += 1
+
+        links = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.store_button = Gtk.Button(label="فتح متجر الأصوات")
+        self.store_button.connect("clicked", self.on_open_store)
+        links.pack_start(self.store_button, False, False, 0)
+        self.themes_button = Gtk.Button(label="فتح مجلد الحزم المستوردة")
+        self.themes_button.connect("clicked", self.on_open_themes)
+        links.pack_start(self.themes_button, False, False, 0)
+        self.bundled_button = Gtk.Button(label="فتح مجلد الأصوات المدمجة")
+        self.bundled_button.connect("clicked", self.on_open_bundled)
+        links.pack_start(self.bundled_button, False, False, 0)
+        grid.attach(links, 0, row, 3, 1)
         row += 1
 
         self.explore_button = Gtk.Button(label="استكشاف الأصوات: اسمع كل دور")
@@ -299,6 +315,47 @@ class SettingsWindow(object):
         except Exception as error:
             self.message("مش قادر أفتح استكشاف الأصوات: %s" % error, "error")
         return True
+
+    def open_uri(self, uri, done, failed):
+        """Opens a link or a folder with whatever the desktop uses."""
+        try:
+            from gi.repository import Gio
+
+            Gio.AppInfo.launch_default_for_uri(uri, None)
+            self.status.set_text(done)
+            return True
+        except Exception:
+            pass
+        try:
+            import subprocess
+
+            subprocess.Popen(
+                ["xdg-open", uri],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, start_new_session=True)
+            self.status.set_text(done)
+            return True
+        except Exception:
+            self.status.set_text(failed)
+            return False
+
+    def on_open_store(self, *_):
+        self.open_uri(STORE_URL, "اتفتح متجر الأصوات في المتصفح.",
+                      "مش قادر أفتح المتجر. العنوان: %s" % STORE_URL)
+
+    def on_open_themes(self, *_):
+        path = core.user_packs_root()
+        try:
+            os.makedirs(path, exist_ok=True)
+        except Exception:
+            pass
+        self.open_uri("file://" + path, "اتفتح مجلد الحزم المستوردة.",
+                      "مش قادر أفتح المجلد: %s" % path)
+
+    def on_open_bundled(self, *_):
+        path = core.BUNDLED_PACKS
+        self.open_uri("file://" + path, "اتفتح مجلد الأصوات المدمجة.",
+                      "مش قادر أفتح المجلد: %s" % path)
 
     def on_preview_nav(self, *_):
         pack = core.resolve_pack_dir("nav", self.selected_nav_pack())
