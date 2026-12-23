@@ -153,7 +153,7 @@ class EngineTests(unittest.TestCase):
         self.assertFalse(config["say_roles"])
         self.assertTrue(config["say_states"])
         self.assertTrue(config["element_sounds"])
-        self.assertTrue(config["typing_sounds"])
+        self.assertFalse(config["typing_sounds"])
         self.assertFalse(config["mouse_sounds"])
         self.assertEqual(config["volume"], 100)
 

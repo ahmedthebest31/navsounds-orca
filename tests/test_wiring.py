@@ -92,6 +92,11 @@ class WiringTests(unittest.TestCase):
         self.assertTrue(self.played[-1].endswith("checked.wav"), self.played[-1])
 
     def test_typing_plays_a_keyboard_sound(self):
+        # Typing sounds start off, like the mouse ones, so they are turned on
+        # here the way a user would turn them on.
+        engine = self.module.engine()
+        engine.config["typing_sounds"] = True
+        engine.save()
         event = self.orca.input_event.KeyboardEvent("a")
         event.process()
         self.assertTrue(self.played, "no sound was requested for a key press")
@@ -165,6 +170,9 @@ class WiringTestsOrca46(WiringTests):
     generation = "46.2"
 
     def test_typing_plays_a_keyboard_sound(self):
+        engine = self.module.engine()
+        engine.config["typing_sounds"] = True
+        engine.save()
         event = self.orca.input_event.KeyboardEvent("a")
         event.shouldConsume()
         self.assertTrue(self.played, "no sound was requested for a key press")

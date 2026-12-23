@@ -82,7 +82,7 @@ DEFAULTS = {
     "arrow_nav_sounds": True,      # أصوات التنقل بالسهم
     "mouse_sounds": False,         # أصوات مرور الماوس
     "mouse_delay_ms": 50,          # تأخير صوت الماوس زي NVDA
-    "typing_sounds": True,         # أصوات الكتابة
+    "typing_sounds": False,        # أصوات الكتابة: مقفولة افتراضيًا زي أصوات الماوس
     "typing_pack": "1blueSwitch",  # حزمة أصوات الكتابة
     "typing_only_in_text": False,  # الكتابة في حقول الكتابة فقط
     "nav_pack": "default",         # حزمة أصوات العناصر
@@ -1182,7 +1182,7 @@ class SoundEngine(object):
         now = time.monotonic()
         if now - self._last_type_time < self.TYPING_GAP:
             return False
-        if not self.config.get("typing_sounds", True):
+        if not self.config.get("typing_sounds", DEFAULTS["typing_sounds"]):
             return False
         self._last_type_time = now
         return True

@@ -731,7 +731,7 @@ def _toggle_command(event=None, clicks=None):
         if eng.config.get("double_press") == "role":
             speak(_describe_focus(), interrupt=True)
             return True
-        eng.config["typing_sounds"] = not eng.config.get("typing_sounds", True)
+        eng.config["typing_sounds"] = not eng.config.get("typing_sounds", core.DEFAULTS["typing_sounds"])
         eng.save()
         if eng.config["typing_sounds"]:
             speak(strings.text("speak.typing_on"))
@@ -920,7 +920,7 @@ def _on_key(event):
     eng = engine()
     if not compat.key_is_pressed(event):
         return False
-    if not eng.config.get("typing_sounds", True):
+    if not eng.config.get("typing_sounds", core.DEFAULTS["typing_sounds"]):
         return False
     if compat.key_is_modifier(event):
         return False
