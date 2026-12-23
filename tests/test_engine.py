@@ -155,7 +155,7 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(config["element_sounds"])
         self.assertTrue(config["typing_sounds"])
         self.assertFalse(config["mouse_sounds"])
-        self.assertEqual(config["volume"], 50)
+        self.assertEqual(config["volume"], 80)
 
     def test_old_suppress_setting_is_migrated(self):
         path = pathlib.Path(self.core.config_path())
