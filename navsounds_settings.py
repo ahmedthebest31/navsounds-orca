@@ -25,7 +25,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import navsounds_core as core  # noqa: E402
+import navsounds_core as core
+import navsounds_strings as strings  # noqa: E402
 
 import gi  # noqa: E402
 
@@ -39,17 +40,17 @@ STORE_URL = "https://ahmedthebest31.github.io/navsounds/store/"
 def pack_label(pack):
     if pack["builtin"]:
         return pack["title"]
-    return "%s (مستوردة)" % pack["title"]
+    return strings.text("settings.imported_pack", title=pack["title"])
 
 
 
 def import_message(name, count, kind, cleaned):
     """السطر اللي بيظهر بعد الاستيراد: الحزمة، وعدد الأصوات، والميتاداتا اللي اتشالت."""
-    what = "أصوات العناصر" if kind == "nav" else "أصوات الكتابة"
-    message = "اتضافت حزمة %s فيها %d صوت، لنوع %s." % (name, count, what)
+    what = strings.text("settings.kind.elements" if kind == "nav" else "settings.kind.typing")
+    message = strings.text("settings.import_done", name=name, count=count, kind=what)
     if cleaned:
-        message += " واتشالت الميتاداتا من %d ملف." % cleaned
-    return message + " اضغط حفظ."
+        message += strings.text("settings.import_cleaned", count=cleaned)
+    return message + strings.text("settings.import_press_save")
 
 class SettingsWindow(object):
     def __init__(self):
@@ -72,8 +73,7 @@ class SettingsWindow(object):
         outer.pack_start(title, False, False, 0)
 
         note = Gtk.Label(
-            label="أصوات التنقل لأوركا، الإصدار %s. كل التغييرات بتتحفظ في ملف الإعدادات."
-                  % core.VERSION)
+            label=strings.text("settings.title", version=core.VERSION))
         note.set_line_wrap(True)
         note.set_xalign(0)
         outer.pack_start(note, False, False, 0)
@@ -88,15 +88,15 @@ class SettingsWindow(object):
         outer.pack_start(self.status, False, False, 0)
 
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        self.import_button = Gtk.Button(label="استيراد حزمة من ملف zip")
+        self.import_button = Gtk.Button(label=strings.text("settings.import"))
         self.import_button.connect("clicked", self.on_import)
         buttons.pack_start(self.import_button, False, False, 0)
 
-        cancel = Gtk.Button(label="إلغاء")
+        cancel = Gtk.Button(label=strings.text("settings.cancel"))
         cancel.connect("clicked", lambda *_: self.window.destroy())
         buttons.pack_end(cancel, False, False, 0)
 
-        self.save_button = Gtk.Button(label="حفظ")
+        self.save_button = Gtk.Button(label=strings.text("settings.save"))
         self.save_button.connect("clicked", self.on_save)
         self.save_button.set_can_default(True)
         buttons.pack_end(self.save_button, False, False, 0)
@@ -109,7 +109,7 @@ class SettingsWindow(object):
 
         self.refresh_packs()
         self._apply_conditional_state()
-        self.say_where = Gtk.Label(label="ملف الإعدادات: %s" % core.config_path())
+        self.say_where = Gtk.Label(label=strings.text("settings.config_path", path=core.config_path()))
         self.say_where.set_xalign(0)
         self.say_where.set_line_wrap(True)
         self.say_where.set_selectable(True)
@@ -137,61 +137,61 @@ class SettingsWindow(object):
 
     # -- بناء الأجزاء -----------------------------------------------------
     def _build_elements(self):
-        frame = Gtk.Frame(label="أصوات العناصر")
+        frame = Gtk.Frame(label=strings.text("settings.section.elements"))
         grid = Gtk.Grid(column_spacing=8, row_spacing=8, border_width=8)
         frame.add(grid)
         row = 0
 
         self.master_check = Gtk.CheckButton(
-            label="الأصوات شغالة (المفتاح الكلي)")
+            label=strings.text("settings.master"))
         self.master_check.set_active(self.config.get("enabled", True))
         grid.attach(self.master_check, 0, row, 3, 1)
         row += 1
 
         self.nav_combo = Gtk.ComboBoxText()
-        self.labelled(grid, "حزمة الأصوات:", row, self.nav_combo)
-        preview = Gtk.Button(label="تجربة")
+        self.labelled(grid, strings.text("settings.pack"), row, self.nav_combo)
+        preview = Gtk.Button(label=strings.text("settings.preview"))
         preview.connect("clicked", self.on_preview_nav)
         grid.attach(preview, 2, row, 1, 1)
         row += 1
 
-        self.element_check = Gtk.CheckButton(label="تشغيل أصوات العناصر")
+        self.element_check = Gtk.CheckButton(label=strings.text("settings.element_sounds"))
         self.element_check.set_active(self.config["element_sounds"])
         grid.attach(self.element_check, 0, row, 3, 1)
         row += 1
 
         self.arrow_check = Gtk.CheckButton(
-            label="أصوات التنقل بالسهم جوه المحتوى")
+            label=strings.text("settings.arrow_sounds"))
         self.arrow_check.set_active(self.config["arrow_nav_sounds"])
         grid.attach(self.arrow_check, 0, row, 3, 1)
         row += 1
 
         self.roles_check = Gtk.CheckButton(
-            label="قول اسم الدور مع الصوت")
+            label=strings.text("settings.say_roles"))
         self.roles_check.set_active(self.config["say_roles"])
         grid.attach(self.roles_check, 0, row, 3, 1)
         row += 1
 
         self.states_check = Gtk.CheckButton(
-            label="قول حالة العنصر مع الصوت")
+            label=strings.text("settings.say_states"))
         self.states_check.set_active(self.config["say_states"])
         grid.attach(self.states_check, 0, row, 3, 1)
         row += 1
 
         links = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        self.store_button = Gtk.Button(label="فتح متجر الأصوات")
+        self.store_button = Gtk.Button(label=strings.text("settings.store"))
         self.store_button.connect("clicked", self.on_open_store)
         links.pack_start(self.store_button, False, False, 0)
-        self.themes_button = Gtk.Button(label="فتح مجلد الحزم المستوردة")
+        self.themes_button = Gtk.Button(label=strings.text("settings.themes_folder"))
         self.themes_button.connect("clicked", self.on_open_themes)
         links.pack_start(self.themes_button, False, False, 0)
-        self.bundled_button = Gtk.Button(label="فتح مجلد الأصوات المدمجة")
+        self.bundled_button = Gtk.Button(label=strings.text("settings.bundled_folder"))
         self.bundled_button.connect("clicked", self.on_open_bundled)
         links.pack_start(self.bundled_button, False, False, 0)
         grid.attach(links, 0, row, 3, 1)
         row += 1
 
-        self.explore_button = Gtk.Button(label="استكشاف الأصوات: اسمع كل دور")
+        self.explore_button = Gtk.Button(label=strings.text("settings.explorer"))
         self.explore_button.connect("clicked", self.on_explore)
         grid.attach(self.explore_button, 0, row, 3, 1)
         row += 1
@@ -200,10 +200,10 @@ class SettingsWindow(object):
         self.volume.set_value(self.config["volume"])
         self.volume.set_hexpand(True)
         self.volume.set_draw_value(True)
-        self.labelled(grid, "مستوى الصوت:", row, self.volume)
+        self.labelled(grid, strings.text("settings.volume"), row, self.volume)
         row += 1
 
-        self.mouse_check = Gtk.CheckButton(label="أصوات مرور الماوس")
+        self.mouse_check = Gtk.CheckButton(label=strings.text("settings.mouse"))
         self.mouse_check.set_active(self.config["mouse_sounds"])
         self.mouse_check.connect("toggled", self.on_mouse_toggled)
         grid.attach(self.mouse_check, 0, row, 3, 1)
@@ -212,30 +212,30 @@ class SettingsWindow(object):
         self.mouse_delay = Gtk.SpinButton.new_with_range(50, 2000, 50)
         self.mouse_delay.set_value(self.config["mouse_delay_ms"])
         self.mouse_delay_label = self.labelled(
-            grid, "تأخير صوت الماوس (مللي ثانية):", row, self.mouse_delay)
+            grid, strings.text("settings.mouse_delay"), row, self.mouse_delay)
         return frame
 
     def _build_typing(self):
-        frame = Gtk.Frame(label="أصوات الكتابة")
+        frame = Gtk.Frame(label=strings.text("settings.section.typing"))
         grid = Gtk.Grid(column_spacing=8, row_spacing=8, border_width=8)
         frame.add(grid)
         row = 0
 
-        self.typing_check = Gtk.CheckButton(label="تشغيل أصوات الكتابة")
+        self.typing_check = Gtk.CheckButton(label=strings.text("settings.typing_sounds"))
         self.typing_check.set_active(self.config["typing_sounds"])
         self.typing_check.connect("toggled", self.on_typing_toggled)
         grid.attach(self.typing_check, 0, row, 3, 1)
         row += 1
 
         self.typing_combo = Gtk.ComboBoxText()
-        self.typing_label = self.labelled(grid, "حزمة الكتابة:", row, self.typing_combo)
-        self.typing_preview = Gtk.Button(label="تجربة")
+        self.typing_label = self.labelled(grid, strings.text("settings.typing_pack"), row, self.typing_combo)
+        self.typing_preview = Gtk.Button(label=strings.text("settings.preview"))
         self.typing_preview.connect("clicked", self.on_preview_typing)
         grid.attach(self.typing_preview, 2, row, 1, 1)
         row += 1
 
         self.only_text_check = Gtk.CheckButton(
-            label="أصوات الكتابة في حقول الكتابة بس")
+            label=strings.text("settings.typing_text_only"))
         self.only_text_check.set_active(self.config["typing_only_in_text"])
         grid.attach(self.only_text_check, 0, row, 3, 1)
         row += 1
@@ -262,7 +262,7 @@ class SettingsWindow(object):
         self._apply_conditional_state()
 
     def _build_shortcut(self):
-        frame = Gtk.Frame(label="الاختصار")
+        frame = Gtk.Frame(label=strings.text("settings.section.shortcut"))
         grid = Gtk.Grid(column_spacing=8, row_spacing=8, border_width=8)
         frame.add(grid)
 
@@ -271,19 +271,19 @@ class SettingsWindow(object):
             key for key in core.SHORTCUTS if key != core.EXPLORER_SHORTCUT]
         for key in self.shortcut_order:
             self.shortcut_combo.append_text(core.SHORTCUTS[key]["text_ar"])
-        self.labelled(grid, "اختصار التشغيل والإيقاف:", 0, self.shortcut_combo)
+        self.labelled(grid, strings.text("settings.shortcut"), 0, self.shortcut_combo)
 
         self.double_combo = Gtk.ComboBoxText()
-        self.double_combo.append_text("تبديل أصوات الكتابة (زي NVDA)")
-        self.double_combo.append_text("نطق دور العنصر الحالي")
-        self.labelled(grid, "الضغط مرتين بيعمل:", 1, self.double_combo)
+        self.double_combo.append_text(strings.text("settings.double.typing"))
+        self.double_combo.append_text(strings.text("settings.double.role"))
+        self.labelled(grid, strings.text("settings.double"), 1, self.double_combo)
 
         hint = Gtk.Label(
-            label="لو غيّرت الاختصار، اقفل أوركا وافتحه تاني (orca --replace) عشان يشتغل. "
-                  "فتح الإعدادات نفسه من جوه أوركا: %s. "
-                  "استكشاف الأصوات من جوه أوركا: %s."
-                  % (core.SHORTCUTS[core.SETTINGS_SHORTCUT]["text_ar"],
-                     core.SHORTCUTS[core.EXPLORER_SHORTCUT]["text_ar"]))
+            label=strings.text(
+                "settings.shortcut_note",
+                settings=core.SHORTCUTS[core.SETTINGS_SHORTCUT]["text"],
+                explorer=core.SHORTCUTS[core.EXPLORER_SHORTCUT]["text"],
+            ))
         hint.set_line_wrap(True)
         hint.set_xalign(0)
         hint.set_max_width_chars(58)
@@ -346,7 +346,7 @@ class SettingsWindow(object):
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL, start_new_session=True)
         except Exception as error:
-            self.message("مش قادر أفتح استكشاف الأصوات: %s" % error, "error")
+            self.message(strings.text("settings.explorer_failed", error=error), "error")
         return True
 
     def open_uri(self, uri, done, failed):
@@ -373,8 +373,11 @@ class SettingsWindow(object):
             return False
 
     def on_open_store(self, *_):
-        self.open_uri(STORE_URL, "اتفتح متجر الأصوات في المتصفح.",
-                      "مش قادر أفتح المتجر. العنوان: %s" % STORE_URL)
+        self.open_uri(
+            STORE_URL,
+            strings.text("settings.store_opened"),
+            strings.text("settings.store_failed", url=STORE_URL),
+        )
 
     def on_open_themes(self, *_):
         path = core.user_packs_root()
@@ -382,13 +385,19 @@ class SettingsWindow(object):
             os.makedirs(path, exist_ok=True)
         except Exception:
             pass
-        self.open_uri("file://" + path, "اتفتح مجلد الحزم المستوردة.",
-                      "مش قادر أفتح المجلد: %s" % path)
+        self.open_uri(
+            "file://" + path,
+            strings.text("settings.themes_opened"),
+            strings.text("settings.folder_failed", error=path),
+        )
 
     def on_open_bundled(self, *_):
         path = core.BUNDLED_PACKS
-        self.open_uri("file://" + path, "اتفتح مجلد الأصوات المدمجة.",
-                      "مش قادر أفتح المجلد: %s" % path)
+        self.open_uri(
+            "file://" + path,
+            strings.text("settings.bundled_opened"),
+            strings.text("settings.folder_failed", error=path),
+        )
 
     def on_preview_nav(self, *_):
         pack = core.resolve_pack_dir("nav", self.selected_nav_pack())
@@ -400,7 +409,7 @@ class SettingsWindow(object):
         for name in sorted(sounds):
             self.engine.play_file(sounds[name])
             return
-        self.status.set_text("الحزمة دي مافيهاش أصوات.")
+        self.status.set_text(strings.text("settings.empty_pack"))
 
     def on_preview_typing(self, *_):
         pack = core.resolve_pack_dir("typing", self.selected_typing_pack())
@@ -408,17 +417,17 @@ class SettingsWindow(object):
         for name in sorted(sounds):
             self.engine.play_file(sounds[name])
             return
-        self.status.set_text("حزمة الكتابة دي مافيهاش أصوات.")
+        self.status.set_text(strings.text("settings.empty_typing"))
 
     def on_import(self, *_):
         chooser = Gtk.FileChooserDialog(
-            title="اختار حزمة أصوات بصيغة zip",
+            title=strings.text("settings.chooser_title"),
             transient_for=self.window,
             action=Gtk.FileChooserAction.OPEN)
-        chooser.add_buttons("إلغاء", Gtk.ResponseType.CANCEL,
-                            "فتح", Gtk.ResponseType.ACCEPT)
+        chooser.add_buttons(strings.text("settings.cancel"), Gtk.ResponseType.CANCEL,
+                            strings.text("settings.open"), Gtk.ResponseType.ACCEPT)
         filter_zip = Gtk.FileFilter()
-        filter_zip.set_name("ملفات zip")
+        filter_zip.set_name(strings.text("settings.zip_files"))
         filter_zip.add_pattern("*.zip")
         chooser.add_filter(filter_zip)
         response = chooser.run()
@@ -432,7 +441,7 @@ class SettingsWindow(object):
         try:
             name, count, real_kind, cleaned = core.import_pack(path, kind)
         except Exception as error:
-            self.status.set_text("الاستيراد فشل: %s" % error)
+            self.status.set_text(strings.text("settings.import_failed", error=error))
             return
         self.refresh_packs()
         order = self.nav_order if real_kind == "nav" else self.typing_order
@@ -447,10 +456,10 @@ class SettingsWindow(object):
             flags=0,
             message_type=Gtk.MessageType.QUESTION,
             buttons=Gtk.ButtonsType.NONE,
-            text="الحزمة دي أصوات عناصر ولا أصوات كتابة؟")
-        dialog.add_button("أصوات عناصر", 1)
-        dialog.add_button("أصوات كتابة", 2)
-        dialog.add_button("إلغاء", Gtk.ResponseType.CANCEL)
+            text=strings.text("settings.ask_kind"))
+        dialog.add_button(strings.text("settings.ask_elements"), 1)
+        dialog.add_button(strings.text("settings.ask_typing"), 2)
+        dialog.add_button(strings.text("settings.cancel"), Gtk.ResponseType.CANCEL)
         response = dialog.run()
         dialog.destroy()
         if response == 1:
@@ -517,16 +526,20 @@ class SettingsWindow(object):
             self.config = core.normalize(config)
             self.engine.config = self.config
             self.engine.reload()
-            self.status.set_text("اتحفظت الإعدادات.")
-            self.message("اتحفظت الإعدادات.\nأصوات العناصر: %s\nأصوات الكتابة: %s"
-                         % (self.config["nav_pack"], self.config["typing_pack"]))
+            self.status.set_text(strings.text("settings.saved_status"))
+            self.message(strings.text(
+                "settings.saved",
+                nav=self.config["nav_pack"],
+                typing=self.config["typing_pack"],
+            ))
         else:
             path = core.config_path()
-            self.status.set_text("مش قادر أكتب ملف الإعدادات: %s" % path)
-            self.message("مش قادر أكتب ملف الإعدادات في:\n%s\n\n"
-                         "غالبًا الملف أو المجلد مش بتاعك. جرب الأمر ده في الترمنال:\n"
-                         "sudo chown -R \"$USER\" \"%s\""
-                         % (path, os.path.dirname(path)), kind="error")
+            self.status.set_text(strings.text("settings.save_failed_status", path=path))
+            self.message(strings.text(
+                "settings.save_failed",
+                path=path,
+                sudo='sudo chown -R "$USER" "%s"' % os.path.dirname(path),
+            ), kind="error")
 
     def run(self):
         self.window.show_all()

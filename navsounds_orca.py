@@ -36,7 +36,8 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import navsounds_compat as compat  # noqa: E402
-import navsounds_core as core  # noqa: E402
+import navsounds_core as core
+import navsounds_strings as strings  # noqa: E402
 
 VERSION = core.VERSION
 
@@ -733,9 +734,9 @@ def _toggle_command(event=None, clicks=None):
         eng.config["typing_sounds"] = not eng.config.get("typing_sounds", True)
         eng.save()
         if eng.config["typing_sounds"]:
-            speak("أصوات الكتابة اتفتحت")
+            speak(strings.text("speak.typing_on"))
         else:
-            speak("أصوات الكتابة اتقفلت")
+            speak(strings.text("speak.typing_off"))
         return True
     # زي NVDA: ضغطة واحدة بتقفل أصوات العناصر بس. أصوات الكتابة ليها
     # الضغطة المزدوجة، ومابتتأثرش بالضغطة الواحدة.
@@ -743,10 +744,10 @@ def _toggle_command(event=None, clicks=None):
     eng.save()
     if eng.config["element_sounds"]:
         eng.play_name("on")
-        speak("أصوات العناصر اشتغلت")
+        speak(strings.text("speak.elements_on"))
     else:
         eng.play_name("off")
-        speak("أصوات العناصر اتقفلت")
+        speak(strings.text("speak.elements_off"))
     return True
 
 
@@ -760,43 +761,13 @@ def _describe_focus():
 
         name = AXObject.get_name(obj) or ""
     except Exception:
-        return "مش عارف العنصر الحالي"
-    role_name = ROLE_NAMES_AR.get(role, role)
+        return strings.text("speak.no_element")
+    role_name = strings.role(role)
     if name:
-        return "%s، %s" % (role_name, name)
+        return "%s, %s" % (role_name, name)
     return role_name
 
 
-ROLE_NAMES_AR = {
-    "push_button": "زر",
-    "toggle_button": "زر تبديل",
-    "check_box": "خانة اختيار",
-    "radio_button": "زر اختيار",
-    "combo_box": "قائمة منسدلة",
-    "link": "رابط",
-    "heading": "عنوان",
-    "list_item": "عنصر قائمة",
-    "tree_item": "عنصر شجرة",
-    "menu_item": "عنصر قائمة",
-    "page_tab": "تبويب",
-    "table": "جدول",
-    "table_cell": "خلية جدول",
-    "slider": "شريط تمرير",
-    "spin_button": "حقل رقمي",
-    "entry": "حقل كتابة",
-    "password_text": "حقل كلمة سر",
-    "terminal": "طرفية",
-    "text": "نص",
-    "static": "نص",
-    "paragraph": "فقرة",
-    "icon": "أيقونة",
-    "image": "صورة",
-    "dialog": "نافذة حوار",
-    "alert": "تنبيه",
-    "status_bar": "شريط حالة",
-    "progress_bar": "شريط تقدم",
-    "tool_tip": "تلميح",
-}
 
 
 def _settings_command(event=None):
@@ -812,14 +783,14 @@ def _explorer_command(event=None):
 def launch_explorer():
     path = os.path.join(HERE, "navsounds_explorer.py")
     if not os.path.isfile(path):
-        speak("ملف استكشاف الأصوات مش موجود")
+        speak(strings.text("speak.explorer_missing"))
         return False
     try:
         subprocess.Popen(
             [sys.executable, path],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL, start_new_session=True)
-        speak("استكشاف الأصوات فتح")
+        speak(strings.text("speak.explorer_opened"))
         return True
     except Exception:
         return False
@@ -828,7 +799,7 @@ def launch_explorer():
 def launch_settings():
     path = os.path.join(HERE, "navsounds_settings.py")
     if not os.path.isfile(path):
-        speak("ملف الإعدادات مش موجود")
+        speak(strings.text("speak.settings_missing"))
         return False
     try:
         subprocess.Popen(
