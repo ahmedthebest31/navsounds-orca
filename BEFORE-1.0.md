@@ -6,14 +6,19 @@ after that test, kept here so they are not lost between sessions.
 
 ## 1. English everywhere, and the Arabic kept for now
 
-The installer's output, the add-on's spoken messages, the settings window, the
-explorer, the desktop entry and the log are all in Egyptian Arabic today.
+Done in the interface: the settings window, the explorer, and everything the
+add-on speaks now use NVDA's English names, through `navsounds_strings.py`.
 
-The decision for now is to keep them, because the Arabic helps the users who
-have it today, and there is no time to rewrite and re-check all of it before
-his own presentation. The plan for 1.0 is English in all of those places, with
-the Arabic kept only in `Navigation-Sound-Effects-ar.txt`, which is a document,
-not the program speaking.
+Still Arabic, and staying that way for now: the installer's output, the terminal
+output of the helper scripts, the log, and the desktop entry. The Arabic helps
+the users who have it today, and there is no time to rewrite and re-check all of
+it before his own presentation. The plan for 1.0 is English in those places too,
+with the Arabic kept only in `Navigation-Sound-Effects-ar.txt`, which is a
+document, not the program speaking.
+
+A language switch for the settings window is under discussion; nothing is built
+for it yet, but the strings are already behind keys so it is a dictionary and a
+setting, not a rewrite.
 
 When that work starts, the log tags change too: `install.sh` and
 `navsounds_doctor.py` read the log with `grep` for `تركيز:`, `مؤشر:`, `كتابة:`,
