@@ -6,9 +6,12 @@ wav في packs مش موجود فيه بيبقى ملف قديم من نسخة �
 لأنه كان بيخلي أصوات غلط تشتغل عند المستخدم.
 
 الاستخدام:
-    python3 packs_check.py clean  <root>   يشيل الزيادة ويطبع اسمها
     python3 packs_check.py verify <root>   فحص من غير حذف (للـ doctor)
+    python3 packs_check.py copy   <root> <dest>  ينسخ ملفات المانيفست بس
     python3 packs_check.py make   <root>   يعيد بناء المانيفست
+
+مفيش أمر بيحذف أي ملف. التثبيت بيمسح مجلد الإضافة المثبت ويعيد بناءه،
+ومابيلمسش لا مجلد المصدر ولا ملفات المستخدم.
 """
 
 import hashlib
@@ -63,24 +66,6 @@ def all_pack_files(root):
             full = os.path.join(folder, name)
             found.append(os.path.relpath(full, project_root(root)))
     return sorted(found)
-
-
-def clean(root):
-    """يشيل كل wav مش في المانيفست. يرجّع (المتشال، الناقص)."""
-    entries = read_manifest(root)
-    if not entries:
-        return [], []
-    removed = []
-    for rel in all_pack_files(root):
-        if rel not in entries:
-            try:
-                os.remove(os.path.join(project_root(root), rel))
-                removed.append(rel)
-            except OSError:
-                pass
-    missing = [rel for rel in entries
-               if not os.path.isfile(os.path.join(project_root(root), rel))]
-    return removed, missing
 
 
 def verify(root):
@@ -146,14 +131,6 @@ def main(argv):
         print(__doc__.strip())
         return 2
     action, root = argv[1], argv[2]
-    if action == "clean":
-        removed, missing = clean(root)
-        for rel in removed:
-            print("اتشال ملف قديم مش في القايمة الرسمية: %s" % rel)
-        for rel in missing:
-            print("ملف رسمي ناقص: %s" % rel)
-        print("عدد الملفات اللي اتشالت: %d" % len(removed))
-        return 0 if not missing else 1
     if action == "verify":
         extra, missing, wrong = verify(root)
         for rel in extra:

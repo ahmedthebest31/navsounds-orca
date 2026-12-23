@@ -50,6 +50,32 @@ def check_python(report):
                    % sys.version_info[:2])
 
 
+def check_orca(report):
+    """Reports which Orca is running here and whether it is supported."""
+    try:
+        import navsounds_compat as compat
+    except Exception:
+        compat = None
+    version = ""
+    try:
+        from orca import orca_platform
+
+        version = str(getattr(orca_platform, "version", "") or "")
+    except Exception:
+        version = ""
+    if not version:
+        report.bad("مش قادر أقرا نسخة أوركا. أوركا متثبت؟")
+        return
+    if compat is None:
+        report.ok("أوركا %s" % version)
+        return
+    if compat.is_supported(version):
+        report.ok("أوركا %s (المدعوم: %s)" % (version, compat.supported_version_text()))
+    else:
+        report.bad("أوركا %s خارج المدى المدعوم (%s). الإضافة هتشتغل باللي متاح."
+                   % (version, compat.supported_version_text()))
+
+
 def check_gtk(report):
     try:
         import gi
@@ -114,7 +140,8 @@ def check_manifest(report):
             report.note("   %s" % rel)
         if len(extra) > 10:
             report.note("   وفيه %d كمان" % (len(extra) - 10))
-        report.note("   الحل: bash install.sh install، بينضّفهم لوحده.")
+        report.note("   الحل: أعد التثبيت: bash install.sh install (بيستبدل مجلد الإضافة،"
+                    " ومابيمسحش أي ملف من عندك).")
     if missing:
         report.bad("فيه %d ملف صوت رسمي ناقص." % len(missing))
         for rel in missing[:10]:
@@ -214,6 +241,7 @@ def check_sound(report, play=False):
 def main(argv):
     report = Report()
     check_python(report)
+    check_orca(report)
     check_gtk(report)
     check_player(report)
     check_packs(report)

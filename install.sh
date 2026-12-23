@@ -1,18 +1,25 @@
 #!/usr/bin/env bash
 # أصوات التنقل لأوركا: برنامج التثبيت
 #
-#   bash install.sh            تثبيت
-#   bash install.sh remove     إزالة (حزمك المستوردة بتفضل)
-#   bash install.sh status     بيقول إيه اللي متثبت
-#   bash install.sh doctor     فحص كامل
-#   bash install.sh debug      آخر الأصوات اللي اشتغلت فعلاً (سجل المؤشر)
-#   bash install.sh restart    إعادة تشغيل أوركا وتأكيد إن الإضافة اتحمّلت
-#   bash install.sh settings   فتح نافذة الإعدادات
-#   bash install.sh samples    يسمّعك أصوات العناصر واحد ورا التاني بالأسماء
-#   bash install.sh arrow X    يخلّي صوت الأسهم في مدير الملفات هو الملف X
-#   bash install.sh arrow folder  يخلّي صوت التنقل كله هو نفسه صوت ملفات المجلدات
-#   bash install.sh quiet      يقفل الكتابة الكثيفة في السجل (الافتراضي)
-#   bash install.sh loud       يفتح الكتابة الكثيفة للتشخيص
+#   bash install.sh              تثبيت
+#   bash install.sh remove       إزالة (إعداداتك وحزمك المستوردة بتفضل)
+#   bash install.sh status       بيقول إيه اللي متثبت
+#   bash install.sh doctor       فحص كامل
+#   bash install.sh debug        آخر الأصوات اللي اشتغلت فعلاً (سجل المؤشر)
+#   bash install.sh restart      إعادة تشغيل أوركا وتأكيد إن الإضافة اتحمّلت
+#   bash install.sh settings     فتح نافذة الإعدادات
+#   bash install.sh samples      يسمّعك أصوات العناصر واحد ورا التاني بالأسماء
+#   bash install.sh arrow X      يخلّي صوت الأسهم في مدير الملفات هو الملف X
+#   bash install.sh arrow folder يخلّي صوت التنقل كله هو نفسه صوت ملفات المجلدات
+#   bash install.sh quiet        يقفل الكتابة الكثيفة في السجل (الافتراضي)
+#   bash install.sh loud         يفتح الكتابة الكثيفة للتشخيص
+#
+#   bash install.sh install --install-deps
+#                                يثبّت الحزم الناقصة بالأمر اللي بيطلبه
+#
+# التثبيت مابيمسحش أي ملف من مجلد المصدر ولا من مجلد المستخدم. الملف الوحيد
+# اللي بيتغيّر بره مجلد الإضافة هو سطر الإضافة في ملف تخصيص أوركا، وبيتعمل
+# منه نسخة احتياطية قبل أي تغيير.
 
 set -u
 
@@ -26,11 +33,61 @@ CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/navsounds-orca"
 DESKTOP_FILE="$DATA/applications/navsounds-orca-settings.desktop"
 BEGIN="# >>> navsounds-orca >>>"
 END="# <<< navsounds-orca <<<"
-FILES="navsounds_core.py navsounds_orca.py navsounds_settings.py navsounds_explorer.py navsounds_doctor.py navsounds_samples.py make_packs.py packs_check.py"
+FILES="navsounds_compat.py navsounds_core.py navsounds_orca.py navsounds_settings.py navsounds_explorer.py navsounds_doctor.py navsounds_samples.py make_packs.py packs_check.py"
 ACTION="${1:-install}"
+
+# المدى المدعوم. نفس الأرقام اللي في navsounds_compat.py.
+ORCA_MIN=46
+ORCA_MAX=51
 
 say() { printf '%s\n' "$1"; }
 
+orca_binary() {
+    command -v orca >/dev/null 2>&1 && return 0
+    [ -x /usr/bin/orca ] && return 0
+    return 1
+}
+
+orca_version() {
+    python3 - <<'PYEOF' 2>/dev/null
+try:
+    from orca import orca_platform
+
+    print(getattr(orca_platform, "version", "") or "")
+except Exception:
+    print("")
+PYEOF
+}
+
+version_supported() {
+    python3 - "$1" "$ORCA_MIN" "$ORCA_MAX" <<'PYEOF'
+import re
+import sys
+
+text, low, high = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+match = re.match(r"\s*(\d+)", text or "")
+if not match:
+    raise SystemExit(1)
+raise SystemExit(0 if low <= int(match.group(1)) <= high else 1)
+PYEOF
+}
+
+addon_version() {
+    python3 - "$1" <<'PYEOF' 2>/dev/null
+import sys
+
+sys.path.insert(0, sys.argv[1])
+try:
+    import navsounds_core
+
+    print(navsounds_core.VERSION)
+except Exception:
+    print("")
+PYEOF
+}
+
+# بيشيل بلوك الإضافة من ملف تخصيص أوركا، وبس. أي سطر تاني بيفضل زي ما هو،
+# وأي سطر بيربط نسخة قديمة من الإضافة بيتشال عشان مايشتغلش مرتين.
 strip_block() {
     [ -f "$CUST" ] || return 0
     python3 - "$CUST" <<'PYEOF'
@@ -43,20 +100,18 @@ with open(path, encoding="utf-8", errors="replace") as handle:
 kept = []
 skip = False
 for line in lines:
-    low = line.lower()
-    # أي بلوك علاماته بتذكر navsounds بيتشال كله، بأي أسماء علامات قديمة.
-    if not skip and ">>>" in line and "navsounds" in low:
+    low = line.strip().lower()
+    if not skip and low.startswith("#") and ">>>" in line and "navsounds" in low:
         skip = True
         continue
     if skip:
-        if "<<<" in line and "navsounds" in low:
+        if low.startswith("#") and "<<<" in line and "navsounds" in low:
             skip = False
         continue
+    # سطر ربط قديم من نسخة سابقة، بأي شكل.
+    if low.startswith("import navsounds_orca") or low.startswith("from navsounds_orca"):
+        continue
     kept.append(line)
-
-# وأي سطر قديم لوحده بيلغي الإضافة من مسار تاني
-keys = ("navsounds_orca", "navsounds-orca", "navsounds_core")
-kept = [line for line in kept if not any(k in line.lower() for k in keys)]
 
 text = "\n".join(kept).rstrip("\n")
 with open(path, "w", encoding="utf-8") as handle:
@@ -64,141 +119,153 @@ with open(path, "w", encoding="utf-8") as handle:
 PYEOF
 }
 
-case "$ACTION" in
-    install)
-        for f in $FILES; do
-            if [ ! -f "$HERE/$f" ]; then
-                say "فيه ملف ناقص جانب برنامج التثبيت: $f"
-                exit 1
-            fi
-        done
-        if [ ! -d "$HERE/packs" ]; then
-            say "مجلد الأصوات packs ناقص. فك الضغط من جديد وخلّي المجلد كامل."
-            exit 1
+install_block() {
+    for f in $FILES; do
+        if [ ! -f "$HERE/$f" ]; then
+            say "فيه ملف ناقص جانب برنامج التثبيت: $f"
+            return 1
         fi
-        if ! command -v python3 >/dev/null 2>&1; then
-            say "بايثون مش متثبت. ثبّته الأول: sudo apt install -y python3"
-            exit 1
-        fi
-        mkdir -p "$ORCADIR" "$TARGET" "$BIN" "$(dirname "$DESKTOP_FILE")" \
-            || { say "مش قادر أعمل المجلدات."; exit 1; }
+    done
+    if [ ! -d "$HERE/packs" ]; then
+        say "مجلد الأصوات packs ناقص. فك الضغط من جديد وخلّي المجلد كامل."
+        return 1
+    fi
+    if ! command -v python3 >/dev/null 2>&1; then
+        say "بايثون مش متثبت. ثبّته الأول: sudo apt install -y python3"
+        return 1
+    fi
 
-        say "خطوة 1 من 6: نسخ الملفات..."
-        # بنمسح النسخة المثبتة كلها الأول. لو نسخنا فوق القديمة، أي ملف
-        # قديم فاضل أو __pycache__ قديم ممكن يفضل شغال.
-        rm -rf "$TARGET"
-        mkdir -p "$TARGET"
-        for f in $FILES; do
-            cp "$HERE/$f" "$TARGET/$f" || { say "مش قادر أنسخ $f"; exit 1; }
-        done
-        say "تنضيف الأصوات القديمة:"
-        python3 "$HERE/packs_check.py" clean "$HERE" 2>&1 | sed 's/^/  /'
-        rm -rf "$TARGET/packs"
-        mkdir -p "$TARGET/packs"
-        python3 "$HERE/packs_check.py" copy "$HERE" "$TARGET" 2>&1 | sed 's/^/  /'
-        if [ "${PIPESTATUS[0]}" -ne 0 ]; then
-            say "فيه مشكلة في ملفات الأصوات، شوف الرسائل فوق."
-            exit 1
-        fi
-        if [ ! -f "$HERE/packs.manifest" ]; then
-            say "تنبيه: المانيفست packs.manifest مش موجود، فمش هينضّف الملفات القديمة."
-        fi
-        [ -f "$HERE/Navigation-Sound-Effects-ar.txt" ] && \
-            cp "$HERE/Navigation-Sound-Effects-ar.txt" "$TARGET/Navigation-Sound-Effects-ar.txt"
-        [ -f "$HERE/LICENSE-navsounds-GPLv2.txt" ] && \
-            cp "$HERE/LICENSE-navsounds-GPLv2.txt" "$TARGET/LICENSE-navsounds-GPLv2.txt"
-        [ -f "$HERE/packs.manifest" ] && cp "$HERE/packs.manifest" "$TARGET/packs.manifest"
-        chmod +x "$TARGET/navsounds_settings.py" "$TARGET/navsounds_explorer.py" "$TARGET/navsounds_doctor.py" 2>/dev/null
+    say "خطوة 1 من 7: فحص أوركا..."
+    if ! orca_binary; then
+        say "أوركا مش متثبت على الجهاز. الإضافة دي بتشتغل جوه أوركا."
+        say "ثبّته الأول: sudo apt install -y orca"
+        return 1
+    fi
+    ORCA_VERSION="$(orca_version)"
+    if [ -n "$ORCA_VERSION" ]; then
+        say "أوركا الموجود: $ORCA_VERSION"
+    else
+        say "أوركا موجود، بس رقم النسخة مش مقروء."
+    fi
+    say "المدى المدعوم: أوركا $ORCA_MIN إلى $ORCA_MAX"
+    if [ -n "$ORCA_VERSION" ] && ! version_supported "$ORCA_VERSION"; then
+        say "تنبيه: النسخة دي خارج المدى المدعوم."
+        say "الإضافة هتشتغل باللي متاح، والسجل هيقول إيه اللي اتسجّل وإيه اللي لأ."
+    fi
 
-        say "خطوة 2 من 6: فحص أدوات مساعدة..."
-        MISSING=""
-        command -v paplay >/dev/null 2>&1 || command -v aplay >/dev/null 2>&1 \
-            || command -v play >/dev/null 2>&1 || command -v ffplay >/dev/null 2>&1 \
-            || MISSING="$MISSING pulseaudio-utils"
-        python3 -c "import gi; gi.require_version('Gtk','3.0'); from gi.repository import Gtk" \
-            >/dev/null 2>&1 || MISSING="$MISSING python3-gi gir1.2-gtk-3.0"
-        if [ -n "$MISSING" ]; then
-            say "حزم ناقصة:$MISSING"
-            if [ -t 0 ] && command -v sudo >/dev/null 2>&1; then
-                say "هحاول أثبّتها. ممكن يطلب كلمة السر."
-                sudo apt-get install -y $MISSING \
-                    || say "التثبيت فشل. جرّب بنفسك: sudo apt install -y$MISSING"
-            else
-                say "ثبّتها بالأمر: sudo apt install -y$MISSING"
-            fi
+    say "خطوة 2 من 7: فحص أدوات مساعدة..."
+    MISSING=""
+    command -v paplay >/dev/null 2>&1 || command -v pw-play >/dev/null 2>&1 \
+        || command -v aplay >/dev/null 2>&1 || command -v play >/dev/null 2>&1 \
+        || command -v ffplay >/dev/null 2>&1 || MISSING="$MISSING pulseaudio-utils"
+    python3 -c "import gi; gi.require_version('Gtk','3.0'); from gi.repository import Gtk" \
+        >/dev/null 2>&1 || MISSING="$MISSING python3-gi gir1.2-gtk-3.0"
+    python3 -c "import gi; gi.require_version('Atspi','2.0'); from gi.repository import Atspi" \
+        >/dev/null 2>&1 || MISSING="$MISSING python3-pyatspi gir1.2-atspi-2.0"
+    if [ -n "$MISSING" ]; then
+        say "حزم ناقصة:$MISSING"
+        if [ "${2:-}" = "--install-deps" ] && command -v sudo >/dev/null 2>&1; then
+            say "هحاول أثبّتها. ممكن يطلب كلمة السر."
+            sudo apt-get install -y $MISSING || say "التثبيت فشل. جرّب بنفسك: sudo apt install -y$MISSING"
         else
-            say "كل الأدوات المساعدة موجودة."
+            say "ثبّتها بنفسك: sudo apt install -y$MISSING"
+            say "أو شغّل: bash install.sh install --install-deps"
         fi
+    else
+        say "كل الأدوات المساعدة موجودة."
+    fi
 
-        say "خطوة 3 من 6: الربط بأوركا..."
-        if [ -f "$CUST" ]; then
-            BACKUP="$CUST.bak.$(date +%Y%m%d-%H%M%S)"
-            cp "$CUST" "$BACKUP" && say "عملت نسخة احتياطية من ملف تخصيص أوركا: $BACKUP"
-        fi
-        strip_block
-        {
-            printf '%s\n' "$BEGIN"
-            printf '%s\n' 'import os, sys'
-            printf '%s\n' '_ns_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "navsounds-orca")'
-            printf '%s\n' 'if _ns_dir not in sys.path:'
-            printf '%s\n' '    sys.path.insert(0, _ns_dir)'
-            printf '%s\n' 'try:'
-            printf '%s\n' '    import navsounds_orca'
-            printf '%s\n' '    navsounds_orca.install()'
-            printf '%s\n' 'except Exception as _ns_err:'
-            printf '%s\n' '    print("navsounds-orca failed to load:", _ns_err)'
-            printf '%s\n' "$END"
-        } >> "$CUST"
-        if python3 -m py_compile "$CUST" 2>/dev/null; then
-            say "ملف تخصيص أوركا سليم."
+    say "خطوة 3 من 7: نسخ الملفات..."
+    # بنمسح النسخة المثبتة كلها الأول. النسخ فوق القديمة بيسيب ملفات قديمة
+    # و__pycache__ قديم شغال.
+    rm -rf "$TARGET"
+    mkdir -p "$TARGET"
+    for f in $FILES; do
+        cp "$HERE/$f" "$TARGET/$f" || { say "مش قادر أنسخ $f"; return 1; }
+    done
+    # فحص المانيفست من غير أي حذف، وبعدين نسخ ملفات الأصوات الرسمية بس.
+    python3 "$HERE/packs_check.py" verify "$HERE" 2>&1 | sed 's/^/  /'
+    mkdir -p "$TARGET/packs"
+    python3 "$HERE/packs_check.py" copy "$HERE" "$TARGET" 2>&1 | sed 's/^/  /'
+    if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+        say "فيه مشكلة في ملفات الأصوات، شوف الرسائل فوق."
+        return 1
+    fi
+    for extra in Navigation-Sound-Effects-ar.txt LICENSE-navsounds-GPLv2.txt packs.manifest README.md CHANGELOG.md; do
+        [ -f "$HERE/$extra" ] && cp "$HERE/$extra" "$TARGET/$extra"
+    done
+    chmod +x "$TARGET/navsounds_settings.py" "$TARGET/navsounds_explorer.py" "$TARGET/navsounds_doctor.py" 2>/dev/null
+
+    say "خطوة 4 من 7: الربط بأوركا..."
+    if [ -f "$CUST" ]; then
+        BACKUP="$CUST.bak.$(date +%Y%m%d-%H%M%S)"
+        cp "$CUST" "$BACKUP" && say "عملت نسخة احتياطية من ملف تخصيص أوركا: $BACKUP"
+    fi
+    strip_block
+    {
+        printf '%s\n' "$BEGIN"
+        printf '%s\n' 'import os, sys'
+        printf '%s\n' '_ns_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "navsounds-orca")'
+        printf '%s\n' 'if _ns_dir not in sys.path:'
+        printf '%s\n' '    sys.path.insert(0, _ns_dir)'
+        printf '%s\n' 'try:'
+        printf '%s\n' '    import navsounds_orca'
+        printf '%s\n' '    navsounds_orca.install()'
+        printf '%s\n' 'except Exception as _ns_err:'
+        printf '%s\n' '    print("navsounds-orca failed to load:", _ns_err)'
+        printf '%s\n' "$END"
+    } >> "$CUST"
+    if python3 -m py_compile "$CUST" 2>/dev/null; then
+        say "ملف تخصيص أوركا سليم."
+    else
+        if [ -n "${BACKUP:-}" ] && [ -f "${BACKUP:-}" ]; then
+            cp "$BACKUP" "$CUST"
+            say "تحذير: ملف تخصيص أوركا اتكسر بعد التنضيف، فرجّعته زي ما كان من $BACKUP"
+            say "يعني الإضافة مش هتشتغل. ابعتلي الملف ده وشوف: bash install.sh doctor"
         else
-            if [ -n "${BACKUP:-}" ] && [ -f "${BACKUP:-}" ]; then
-                cp "$BACKUP" "$CUST"
-                say "تحذير: ملف تخصيص أوركا اتكسر بعد التنضيف، فرجّعته زي ما كان من $BACKUP"
-                say "يعني الإضافة مش هتشتغل. ابعتلي الملف ده وشوف: bash install.sh doctor"
-            else
-                say "تحذير: ملف تخصيص أوركا فيه خطأ. شغّل: bash install.sh doctor"
-            fi
+            say "تحذير: ملف تخصيص أوركا فيه خطأ. شغّل: bash install.sh doctor"
         fi
+    fi
 
-        say "خطوة 4 من 6: أوامر الإعدادات والاستكشاف..."
-        {
-            printf '%s\n' '#!/usr/bin/env bash'
-            printf '%s\n' "exec python3 \"$TARGET/navsounds_settings.py\" \"\$@\""
-        } > "$BIN/navsounds-settings"
-        chmod +x "$BIN/navsounds-settings"
-        {
-            printf '%s\n' '#!/usr/bin/env bash'
-            printf '%s\n' "exec python3 \"$TARGET/navsounds_explorer.py\" \"\$@\""
-        } > "$BIN/navsounds-explorer"
-        chmod +x "$BIN/navsounds-explorer"
-        {
-            printf '%s\n' '[Desktop Entry]'
-            printf '%s\n' 'Type=Application'
-            printf '%s\n' 'Name=Navigation Sound Effects'
-            printf '%s\n' 'Comment=إعدادات أصوات التنقل لأوركا (Navigation Sound Effects)'
-            printf '%s\n' "Exec=$BIN/navsounds-settings"
-            printf '%s\n' 'Terminal=false'
-            printf '%s\n' 'Categories=Settings;Accessibility;'
-        } > "$DESKTOP_FILE"
+    say "خطوة 5 من 7: أوامر الإعدادات والاستكشاف..."
+    mkdir -p "$BIN" "$(dirname "$DESKTOP_FILE")"
+    {
+        printf '%s\n' '#!/usr/bin/env bash'
+        printf '%s\n' "exec python3 \"$TARGET/navsounds_settings.py\" \"\$@\""
+    } > "$BIN/navsounds-settings"
+    chmod +x "$BIN/navsounds-settings"
+    {
+        printf '%s\n' '#!/usr/bin/env bash'
+        printf '%s\n' "exec python3 \"$TARGET/navsounds_explorer.py\" \"\$@\""
+    } > "$BIN/navsounds-explorer"
+    chmod +x "$BIN/navsounds-explorer"
+    {
+        printf '%s\n' '[Desktop Entry]'
+        printf '%s\n' 'Type=Application'
+        printf '%s\n' 'Name=Navigation Sound Effects'
+        printf '%s\n' 'Comment=إعدادات أصوات التنقل لأوركا (Navigation Sound Effects)'
+        printf '%s\n' "Exec=$BIN/navsounds-settings"
+        printf '%s\n' 'Terminal=false'
+        printf '%s\n' 'Categories=Settings;Accessibility;'
+    } > "$DESKTOP_FILE"
 
-        say "خطوة 5 من 6: فحص الملفات المثبتة..."
-        if python3 "$TARGET/navsounds_doctor.py" >/tmp/navsounds-doctor.out 2>&1; then
-            say "الفحص مالقاش مشاكل."
-        else
-            say "الفحص لقى حاجة. شوف: bash install.sh doctor"
-        fi
-        rm -f /tmp/navsounds-doctor.out
+    say "خطوة 6 من 7: فحص الملفات المثبتة..."
+    if python3 "$TARGET/navsounds_doctor.py" >/tmp/navsounds-doctor.out 2>&1; then
+        say "الفحص مالقاش مشاكل."
+    else
+        say "الفحص لقى حاجة. شوف: bash install.sh doctor"
+    fi
+    rm -f /tmp/navsounds-doctor.out
 
-        say "خطوة 6 من 6: خلصنا."
-        # بنتأكد من الإصدار اللي اتحمّل فعلاً في مكان أوركا، وبنقوله.
-        INSTALLED="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import navsounds_core; print(navsounds_core.VERSION)' "$TARGET" 2>/dev/null)"
-        if [ -n "$INSTALLED" ]; then
-            say "الإصدار المثبت في $TARGET: $INSTALLED"
-        else
-            say "تنبيه: مش قادر أقرا الإصدار المثبت. شوف: bash install.sh doctor"
-        fi
-        python3 - "$TARGET" <<'PYEOF'
+    say "خطوة 7 من 7: خلصنا."
+    INSTALLED="$(addon_version "$TARGET")"
+    if [ -n "$INSTALLED" ]; then
+        say "الإصدار المثبت: $INSTALLED في $TARGET"
+    else
+        say "تنبيه: مش قادر أقرا الإصدار المثبت. شوف: bash install.sh doctor"
+    fi
+    say "أوركا: ${ORCA_VERSION:-غير معروف} (المدعوم: $ORCA_MIN إلى $ORCA_MAX)"
+    python3 - "$TARGET" <<'PYEOF'
 import os
 import sys
 
@@ -212,22 +279,36 @@ try:
         print("صوت الأسهم الحالي: %s" % os.path.basename(status["path"]))
     else:
         print("صوت الأسهم الحالي: auto، كل دور بياخد صوته")
-        print("لتثبيت صوت واحد لكل عناصر مدير الملفات: bash install.sh arrow listitem")
 except Exception as error:
     print("مش قادر أقرا صوت الأسهم: %s" % error)
 PYEOF
-        say "اقفل أوركا وافتحه من جديد عشان يحمّل الإضافة: orca --replace"
-        say "بعد كده Insert+Shift+M بيقفل الإضافة كلها ويفتحها تاني، ولو ضغطته مرتين بيقفل أصوات الكتابة."
-        say "إعدادات: Insert+Shift+S، أو الأمر: navsounds-settings"
-        say "استكشاف الأصوات: Insert+Alt+L، أو الأمر: navsounds-explorer"
+    say "اقفل أوركا وافتحه من جديد عشان يحمّل الإضافة: orca --replace"
+    say "بعد كده Insert+Shift+M بيقفل أصوات العناصر ويفتحها، ولو ضغطته مرتين بيقفل أصوات الكتابة."
+    say "إعدادات: Insert+Shift+S، أو الأمر: navsounds-settings"
+    say "استكشاف الأصوات: Insert+Alt+L، أو الأمر: navsounds-explorer"
+    say ""
+    say "سجل الإضافة بيقول النسخة اللي اتقرت وإيه اللي اتسجّل:"
+    say "  ${XDG_CACHE_HOME:-\$HOME/.cache}/navsounds-orca/addon.log"
+    return 0
+}
+
+remove_block() {
+    strip_block
+    rm -rf "$TARGET"
+    rm -f "$BIN/navsounds-settings" "$BIN/navsounds-explorer" "$DESKTOP_FILE"
+    say "الإضافة اتشالت من أوركا."
+    say "إعداداتك وحزمك المستوردة زي ما هي في $CONFIG_DIR"
+    say "امسح المجلد ده بنفسك لو عايز تمسحهم كمان."
+    say "اعمل: orca --replace"
+}
+
+case "$ACTION" in
+    install)
+        install_block "$@"
         ;;
 
     remove)
-        strip_block
-        rm -rf "$TARGET"
-        rm -f "$BIN/navsounds-settings" "$BIN/navsounds-explorer" "$DESKTOP_FILE"
-        say "الإضافة اتشالت. اعمل: orca --replace"
-        say "حزمك المستوردة وإعداداتك فاضلة في $CONFIG_DIR. امسح المجلد ده لو عايز تمسحهم."
+        remove_block
         ;;
 
     settings)
@@ -524,6 +605,10 @@ PYEOF
         ;;
 
     status)
+        INSTALLED="$(addon_version "$TARGET")"
+        say "الإضافة: ${INSTALLED:-مش متثبتة}"
+        ORCA_VERSION="$(orca_version)"
+        say "أوركا: ${ORCA_VERSION:-غير معروف} (المدعوم: $ORCA_MIN إلى $ORCA_MAX)"
         for f in $FILES; do
             [ -f "$TARGET/$f" ] && say "موجود: $f" || say "ناقص: $f"
         done
@@ -558,6 +643,7 @@ PYEOF
 
     *)
         say "الاستخدام: bash install.sh [install|remove|status|doctor|settings|samples|debug|quiet|loud|arrow]"
+        say "تثبيت الحزم الناقصة كمان: bash install.sh install --install-deps"
         say "صوت التنقل الواحد زي صوت المجلدات: bash install.sh arrow folder"
         say "ترجيع السلوك القديم: bash install.sh arrow auto"
         exit 1
