@@ -1,4 +1,21 @@
 # -*- coding: utf-8 -*-
+# Navigation Sound Effects for Orca
+# Copyright (C) 2026 Ahmed Samy
+# Copyright (C) 2026 Khaled El-Sharkawy
+#
+# This program is free software; you can redistribute it and/or modify it
+# under the terms of the GNU General Public License as published by the Free
+# Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT
+# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License along with
+# this program; if not, write to the Free Software Foundation, Inc.,
+# 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+
 """أصوات التنقل لأوركا: الجزء الأساسي.
 
 هذا الملف مستقل عن أوركا: فيه الإعدادات، وحزم الأصوات، وخريطة الأدوار
@@ -15,7 +32,8 @@ import time
 import wave
 import zipfile
 
-VERSION = "1.29"
+# Based on Navigation Sound Effects 2.3.0 for NVDA.
+VERSION = "1.0.0"
 APP_NAME = "navsounds-orca"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUNDLED_PACKS = os.path.join(HERE, "packs")

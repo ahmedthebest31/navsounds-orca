@@ -1,0 +1,53 @@
+# Changelog
+
+All notable changes to the Orca port are recorded here. The version numbers are
+the port's own; the NVDA add-on it is based on is versioned separately.
+
+## 1.0.0 - 2026-12-23
+
+First release of Navigation Sound Effects for Orca, based on Navigation Sound
+Effects 2.3.0 for NVDA.
+
+### Added
+
+- One compatibility layer (`navsounds_compat.py`) that detects what the running
+  Orca provides instead of comparing versions, and supports Orca 46 to 51.
+- Shortcuts registered as real Orca commands where Orca has a command manager
+  (50 and newer), and through the scripts' key binding lists before that. They
+  appear in Orca's keyboard preferences and can be rebound there.
+- The installer reports the detected Orca version next to the supported range,
+  refuses to run without Orca, and names missing helper packages.
+- `--install-deps` for the installer, for people who want it to install them.
+- A doctor check for the Orca version.
+- Tests that run the compatibility layer and the add-on wiring against stand-in
+  Orca 46, 47, 49, 50, 51 and 52 modules.
+- English README and this changelog. GPLv2 headers in every source file.
+
+### Fixed
+
+- The installer no longer deletes wav files from the folder the user unpacked.
+  It replaces only its own installed folder, and the manifest is used to verify
+  and copy, never to prune.
+- The installer no longer drops unrelated lines from
+  `orca-customizations.py`; it removes only its own block and an old import.
+- One press of `Insert+Shift+M` switches the element sounds and leaves the
+  typing sounds alone. The double press still toggles typing.
+- Say element roles (off by default) and say element states (on by default)
+  match the NVDA add-on. The prototype's single "hide the role name" switch is
+  migrated to the new setting.
+- Hooks can no longer raise inside Orca: every callback is guarded, and a
+  failure is logged instead.
+- The add-on reports the features it could not install instead of silently
+  loading half of them.
+
+### Known limits
+
+- Orca 52 is not supported yet.
+- Typing sounds need Orca's key event hook, which is not part of Orca's user
+  extension API, so they stay on the customizations route.
+- Mouse hover sounds need an X11 session.
+
+## 0.1.0 - 2026-12-23
+
+The first prototype of the Orca port, received from Khaled El-Sharkawy and
+committed unchanged as the starting point. It targets Orca 46 only.
