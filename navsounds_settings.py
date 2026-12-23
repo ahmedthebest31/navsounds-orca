@@ -42,6 +42,15 @@ def pack_label(pack):
     return "%s (مستوردة)" % pack["title"]
 
 
+
+def import_message(name, count, kind, cleaned):
+    """السطر اللي بيظهر بعد الاستيراد: الحزمة، وعدد الأصوات، والميتاداتا اللي اتشالت."""
+    what = "أصوات العناصر" if kind == "nav" else "أصوات الكتابة"
+    message = "اتضافت حزمة %s فيها %d صوت، لنوع %s." % (name, count, what)
+    if cleaned:
+        message += " واتشالت الميتاداتا من %d ملف." % cleaned
+    return message + " اضغط حفظ."
+
 class SettingsWindow(object):
     def __init__(self):
         self.config = core.load_config()
@@ -421,7 +430,7 @@ class SettingsWindow(object):
         if kind is None:
             return
         try:
-            name, count, real_kind = core.import_pack(path, kind)
+            name, count, real_kind, cleaned = core.import_pack(path, kind)
         except Exception as error:
             self.status.set_text("الاستيراد فشل: %s" % error)
             return
@@ -430,9 +439,7 @@ class SettingsWindow(object):
         combo = self.nav_combo if real_kind == "nav" else self.typing_combo
         if name in order:
             combo.set_active(order.index(name))
-        what = "أصوات العناصر" if real_kind == "nav" else "أصوات الكتابة"
-        self.status.set_text("اتضافت حزمة %s فيها %d صوت، لنوع %s. اضغط حفظ."
-                             % (name, count, what))
+        self.status.set_text(import_message(name, count, real_kind, cleaned))
 
     def _ask_kind(self):
         dialog = Gtk.MessageDialog(

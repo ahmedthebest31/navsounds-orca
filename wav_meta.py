@@ -35,7 +35,9 @@ pack, so a file cannot arrive with metadata and a repository copy cannot drift
 from a shipped one.
 """
 
+import os
 import struct
+import sys
 
 RIFF = b"RIFF"
 WAVE = b"WAVE"
@@ -120,6 +122,65 @@ def strip_bytes(data):
     return header + body, removed
 
 
+def wav_files(root):
+    """Every wav file under a folder, sorted."""
+    found = []
+    for base, dirs, names in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in (".git", "__pycache__"))
+        for name in sorted(names):
+            if name.lower().endswith(".wav"):
+                found.append(os.path.join(base, name))
+    return found
+
+
+def check(root):
+    """Prints the files that carry metadata. Returns how many there were."""
+    tagged = 0
+    for path in wav_files(root):
+        try:
+            with open(path, "rb") as handle:
+                names = metadata_in(handle.read())
+        except OSError:
+            continue
+        if names:
+            tagged += 1
+            print("%s: %s" % (path, ", ".join(names)))
+    return tagged
+
+
+def strip_tree(root):
+    """Strips every wav under a folder. Returns (files changed, chunk names)."""
+    changed = 0
+    names = []
+    for path in wav_files(root):
+        removed = strip_file(path)
+        if removed:
+            changed += 1
+            names.extend(removed)
+    return changed, names
+
+
+def main(argv):
+    """python3 wav_meta.py check|strip <folder>"""
+    if len(argv) != 3 or argv[1] not in ("check", "strip"):
+        print("usage: python3 wav_meta.py check|strip <folder>")
+        return 2
+    root = argv[2]
+    if not os.path.isdir(root):
+        print("%s is not a folder" % root)
+        return 2
+    if argv[1] == "check":
+        tagged = check(root)
+        if tagged:
+            print("%d file(s) carry metadata" % tagged)
+            return 1
+        print("no wav file carries metadata")
+        return 0
+    changed, names = strip_tree(root)
+    print("%d file(s) changed, %d chunk(s) removed" % (changed, len(names)))
+    return 0
+
+
 def strip_file(path):
     """Strips one file in place. Returns the removed chunk names."""
     try:
@@ -136,3 +197,7 @@ def strip_file(path):
     except OSError:
         return []
     return removed
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -126,6 +126,23 @@ class StripTest(unittest.TestCase):
         self.assertEqual(stripped, broken)
 
 
+class CommandLineTest(unittest.TestCase):
+    def test_check_and_strip_work_on_a_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = os.path.join(tmp, "pack")
+            os.makedirs(folder)
+            with open(os.path.join(folder, "button.wav"), "wb") as handle:
+                handle.write(make_wav())
+            with open(os.path.join(folder, "link.wav"), "wb") as handle:
+                handle.write(make_wav(metadata=False))
+
+            self.assertEqual(wav_meta.check(folder), 1)
+            changed, names = wav_meta.strip_tree(folder)
+            self.assertEqual(changed, 1)
+            self.assertEqual(sorted(names), ["LIST", "id3"])
+            self.assertEqual(wav_meta.check(folder), 0)
+
+
 class PipelineTest(unittest.TestCase):
     def test_the_bundled_packs_carry_no_metadata(self):
         self.assertEqual(packs_check.tagged(ROOT), [])
@@ -159,9 +176,10 @@ class PipelineTest(unittest.TestCase):
                 archive.writestr("demo/link.wav", make_wav())
             root = os.path.join(tmp, "themes")
 
-            name, written, kind = navsounds_core.import_pack(archive_path, root=root)
+            name, written, kind, cleaned = navsounds_core.import_pack(archive_path, root=root)
 
             self.assertEqual(written, 2)
+            self.assertEqual(cleaned, 2)
             folder = os.path.join(root, kind, name)
             for entry in sorted(os.listdir(folder)):
                 if not entry.endswith(".wav"):

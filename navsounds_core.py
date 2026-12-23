@@ -1095,8 +1095,8 @@ def guess_kind(names):
 def import_pack(zip_path, kind=None, root=None):
     """بيستورد حزمة أصوات من zip.
 
-    بيرجع (الاسم الجديد، عدد الملفات، النوع). بيرمي ValueError لو الملف
-    مش صالح.
+    بيرجع (الاسم الجديد، عدد الملفات، النوع، عدد الملفات اللي اتشالت منها
+    ميتاداتا). بيرمي ValueError لو الملف مش صالح.
     """
     root = root or user_packs_root()
     if not zipfile.is_zipfile(zip_path):
@@ -1148,6 +1148,7 @@ def import_pack(zip_path, kind=None, root=None):
         target = os.path.join(root, kind, name)
         os.makedirs(target, exist_ok=True)
         written = 0
+        cleaned = 0
         for stem, info in sorted(flat.items()):
             extension = os.path.splitext(info.filename)[1].lower()
             destination = os.path.join(target, _safe_name(stem) + extension)
@@ -1156,7 +1157,9 @@ def import_pack(zip_path, kind=None, root=None):
                     data = source.read()
                 # الأصوات بتتخزن من غير ميتاداتا، زي الحزم المدمجة بالظبط.
                 if extension == ".wav":
-                    data, _removed = wav_meta.strip_bytes(data)
+                    data, removed = wav_meta.strip_bytes(data)
+                    if removed:
+                        cleaned += 1
                 with open(destination, "wb") as sink:
                     sink.write(data)
                 written += 1
@@ -1170,4 +1173,4 @@ def import_pack(zip_path, kind=None, root=None):
                           handle, ensure_ascii=False, indent=2)
         except Exception:
             pass
-        return name, written, kind
+        return name, written, kind, cleaned
