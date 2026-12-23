@@ -16,6 +16,11 @@
 #
 #   bash install.sh install --install-deps
 #                                يثبّت الحزم الناقصة بالأمر اللي بيطلبه
+#   bash install.sh install --version 1.0.0
+#                                يثبّت إصدار محدد من صفحة الإصدارات
+#
+# التثبيت من غير ملفات جانب السكربت (سطر واحد من GitHub) بينزّل أرشيف
+# الإصدار ويتحقق من البصمة قبل أي تثبيت. مفيش حاجة محتاجة root.
 #
 # التثبيت مابيمسحش أي ملف من مجلد المصدر ولا من مجلد المستخدم. الملف الوحيد
 # اللي بيتغيّر بره مجلد الإضافة هو سطر الإضافة في ملف تخصيص أوركا، وبيتعمل
@@ -34,13 +39,133 @@ DESKTOP_FILE="$DATA/applications/navsounds-orca-settings.desktop"
 BEGIN="# >>> navsounds-orca >>>"
 END="# <<< navsounds-orca <<<"
 FILES="navsounds_compat.py navsounds_core.py navsounds_orca.py navsounds_settings.py navsounds_explorer.py navsounds_doctor.py navsounds_samples.py make_packs.py packs_check.py"
-ACTION="${1:-install}"
+REPO_SLUG="ahmedthebest31/navsounds-orca"
+# مكان الإصدارات. المتغيّر ده للتجربة والمرايا، ومش محتاج يتغيّر للمستخدم.
+RELEASE_BASE="${NAVSOUNDS_RELEASE_BASE:-https://github.com/$REPO_SLUG/releases}"
+ASSET_NAME="navsounds-orca"
+
+ACTION="install"
+WANT_VERSION=""
+INSTALL_DEPS=0
 
 # المدى المدعوم. نفس الأرقام اللي في navsounds_compat.py.
 ORCA_MIN=46
 ORCA_MAX=51
 
 say() { printf '%s\n' "$1"; }
+
+parse_args() {
+    ACTION="install"
+    WANT_VERSION=""
+    INSTALL_DEPS=0
+    local action_set=0
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --version)
+                WANT_VERSION="${2:-}"
+                shift 2 2>/dev/null || shift
+                ;;
+            --version=*)
+                WANT_VERSION="${1#--version=}"
+                shift
+                ;;
+            --install-deps)
+                INSTALL_DEPS=1
+                shift
+                ;;
+            -*)
+                say "خيار مش معروف: $1"
+                usage
+                exit 1
+                ;;
+            *)
+                if [ "$action_set" -eq 0 ]; then
+                    ACTION="$1"
+                    action_set=1
+                fi
+                shift
+                ;;
+        esac
+    done
+}
+
+usage() {
+    say "الاستخدام: bash install.sh [install|remove|status|doctor|settings|samples|debug|quiet|loud|arrow]"
+    say "تثبيت الحزم الناقصة كمان: bash install.sh install --install-deps"
+    say "تثبيت إصدار محدد: bash install.sh install --version 1.0.0"
+    say "صوت التنقل الواحد زي صوت المجلدات: bash install.sh arrow folder"
+    say "ترجيع السلوك القديم: bash install.sh arrow auto"
+}
+
+download() {
+    url="$1"
+    target="$2"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL "$url" -o "$target"
+        return $?
+    fi
+    if command -v wget >/dev/null 2>&1; then
+        wget -q "$url" -O "$target"
+        return $?
+    fi
+    say "محتاج curl أو wget عشان أنزّل الإصدار."
+    return 1
+}
+
+# بيتشغّل بس لما السكربت يبقى لوحده (سطر واحد من GitHub) أو لما يتطلب إصدار
+# محدد. بينزّل الأرشيف وبصمته، يتحقق، يفك، وبعدين يسلّم لبرنامج التثبيت
+# الحقيقي اللي جوه الأرشيف.
+bootstrap() {
+    if [ -n "$WANT_VERSION" ] && [ "$ACTION" != "install" ]; then
+        say "--version بيتستخدم مع install بس."
+        exit 1
+    fi
+    if [ -n "${NAVSOUNDS_BOOTSTRAPPED:-}" ]; then
+        say "ملفات الإضافة مش موجودة جانب السكربت، والأرشيف اتحمّل قبل كده."
+        exit 1
+    fi
+    if [ -n "$WANT_VERSION" ]; then
+        base="$RELEASE_BASE/download/v$WANT_VERSION"
+        label="الإصدار $WANT_VERSION"
+    else
+        base="$RELEASE_BASE/latest/download"
+        label="آخر إصدار"
+    fi
+    say "بجيب $label من $base"
+    if ! command -v tar >/dev/null 2>&1; then
+        say "محتاج tar لفك الأرشيف."
+        exit 1
+    fi
+    tmp="$(mktemp -d)" || { say "مش قادر أعمل مجلد مؤقت."; exit 1; }
+    trap 'rm -rf "$tmp"' EXIT
+    if ! download "$base/$ASSET_NAME.tar.gz" "$tmp/$ASSET_NAME.tar.gz"; then
+        say "فشل تنزيل $base/$ASSET_NAME.tar.gz"
+        say "لو الإصدارات لسه مش منشورة، نزّل ملف zip واستخدم: bash install.sh"
+        exit 1
+    fi
+    if download "$base/$ASSET_NAME.tar.gz.sha256" "$tmp/$ASSET_NAME.tar.gz.sha256"; then
+        if ! (cd "$tmp" && sha256sum -c "$ASSET_NAME.tar.gz.sha256"); then
+            say "البصمة مش مطابقة. مش هثبّت حاجة من غير تحقق."
+            exit 1
+        fi
+    else
+        say "مفيش ملف بصمة جانب الإصدار. مش هثبّت من غير تحقق."
+        exit 1
+    fi
+    if ! tar -xzf "$tmp/$ASSET_NAME.tar.gz" -C "$tmp"; then
+        say "الأرشيف مش سليم."
+        exit 1
+    fi
+    if [ ! -f "$tmp/$ASSET_NAME/install.sh" ]; then
+        say "الأرشيف مفيهوش مجلد $ASSET_NAME."
+        exit 1
+    fi
+    say "البصمة تمام. بثبّت من $tmp/$ASSET_NAME"
+    NAVSOUNDS_BOOTSTRAPPED=1 bash "$tmp/$ASSET_NAME/install.sh" "$ACTION" \
+        $([ "$INSTALL_DEPS" -eq 1 ] && printf '%s' "--install-deps")
+    status=$?
+    exit $status
+}
 
 orca_binary() {
     command -v orca >/dev/null 2>&1 && return 0
@@ -164,7 +289,7 @@ install_block() {
         >/dev/null 2>&1 || MISSING="$MISSING python3-pyatspi gir1.2-atspi-2.0"
     if [ -n "$MISSING" ]; then
         say "حزم ناقصة:$MISSING"
-        if [ "${2:-}" = "--install-deps" ] && command -v sudo >/dev/null 2>&1; then
+        if [ "$INSTALL_DEPS" -eq 1 ] && [ -t 0 ] && command -v sudo >/dev/null 2>&1; then
             say "هحاول أثبّتها. ممكن يطلب كلمة السر."
             sudo apt-get install -y $MISSING || say "التثبيت فشل. جرّب بنفسك: sudo apt install -y$MISSING"
         else
@@ -302,9 +427,22 @@ remove_block() {
     say "اعمل: orca --replace"
 }
 
+parse_args "$@"
+
+if [ -n "$WANT_VERSION" ] && [ "$ACTION" != "install" ]; then
+    say "--version بيتستخدم مع install بس."
+    exit 1
+fi
+
+if [ ! -f "$HERE/navsounds_core.py" ] || { [ -n "$WANT_VERSION" ] && [ "$ACTION" = "install" ]; }; then
+    if [ "$ACTION" = "install" ]; then
+        bootstrap
+    fi
+fi
+
 case "$ACTION" in
     install)
-        install_block "$@"
+        install_block
         ;;
 
     remove)
@@ -642,10 +780,7 @@ PYEOF
         ;;
 
     *)
-        say "الاستخدام: bash install.sh [install|remove|status|doctor|settings|samples|debug|quiet|loud|arrow]"
-        say "تثبيت الحزم الناقصة كمان: bash install.sh install --install-deps"
-        say "صوت التنقل الواحد زي صوت المجلدات: bash install.sh arrow folder"
-        say "ترجيع السلوك القديم: bash install.sh arrow auto"
+        usage
         exit 1
         ;;
 esac
