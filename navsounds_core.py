@@ -826,13 +826,12 @@ class SoundEngine(object):
     INTER_OBJECT_GAP = 0.05
     NO_OBJECT_GAP = 0.06
     TYPING_GAP = 0.07
-    MAX_CHILDREN = 12
 
     def __init__(self, config=None, path=None):
         self.config_path = path or config_path()
         self.config = config or load_config(self.config_path)
         self._config_stamp = self._stamp()
-        self._children = []
+        self._current = None
         self._last_nav_time = 0.0
         self._last_nav_key = None
         self.last_source = ""
@@ -884,15 +883,25 @@ class SoundEngine(object):
         return bool(name) and name in self._nav_sounds
 
     # -- تشغيل ------------------------------------------------------------
-    def _reap(self):
-        alive = []
-        for child in self._children:
+    def stop(self):
+        """Stops the sound that is playing, if any."""
+        child = self._current
+        self._current = None
+        if child is None:
+            return
+        try:
             if child.poll() is None:
-                alive.append(child)
-        self._children = alive[-self.MAX_CHILDREN:]
+                child.terminate()
+        except Exception:
+            pass
 
     def play_file(self, path):
-        """بيشغّل ملف صوت. بيرجع True لو اتشغّل، ومابيرميش استثناء أبدًا."""
+        """Plays a sound file. Returns True when it started, never raises.
+
+        One sound at a time, like the NVDA add-on's single player: the new
+        sound replaces the one that is still playing instead of stacking on
+        top of it.
+        """
         if not path or not self.player:
             return False
         target = canonical_wav(path, self.config.get("volume", DEFAULTS["volume"]))
@@ -900,27 +909,23 @@ class SoundEngine(object):
         command = build_command(self.player, target)
         if not command:
             return False
+        self.stop()
         try:
-            self._reap()
-            if len(self._children) >= self.MAX_CHILDREN:
-                # بدل ما نرفض الصوت الجديد ونسكت، بنقفل أقدم صوت شغّال.
-                # الأسهم السريعة كانت بتسكت خالص لما العدد يوصل للحد.
-                oldest = self._children.pop(0)
-                try:
-                    oldest.terminate()
-                except Exception:
-                    pass
-            child = subprocess.Popen(
+            self._current = subprocess.Popen(
                 command,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 start_new_session=True,
             )
-            self._children.append(child)
             return True
         except Exception:
+            self._current = None
             return False
+
+    def terminate(self):
+        """Stops playback. The engine stays usable; this only silences it."""
+        self.stop()
 
     def play_name(self, name):
         key = (name or "").lower()
