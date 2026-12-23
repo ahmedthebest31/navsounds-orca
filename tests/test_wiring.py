@@ -92,9 +92,32 @@ class WiringTests(unittest.TestCase):
         self.assertIn("navsounds-settings", commands)
         self.assertIn("navsounds-explorer", commands)
         engine = self.module.engine()
-        before = engine.config.get("enabled", True)
+        before = engine.config.get("element_sounds", True)
         self.assertTrue(commands["navsounds-toggle"]["function"](None, None))
-        self.assertEqual(self.module.engine().config["enabled"], not before)
+        self.assertEqual(self.module.engine().config["element_sounds"], not before)
+
+    def test_single_press_leaves_typing_alone(self):
+        commands = {command["name"]: command for command in self.orca.command_manager._manager.commands}
+        engine = self.module.engine()
+        engine.config["typing_sounds"] = True
+        engine.config["element_sounds"] = True
+        engine.save()
+        commands["navsounds-toggle"]["function"](None, None)
+        engine = self.module.engine()
+        self.assertFalse(engine.config["element_sounds"])
+        self.assertTrue(engine.config["typing_sounds"])
+        # typing still sounds after the object sounds were switched off
+        self.played.clear()
+        self.orca.input_event.KeyboardEvent("a").process()
+        self.assertTrue(self.played, "typing went silent with the object sounds")
+
+    def test_double_press_toggles_typing(self):
+        commands = {command["name"]: command for command in self.orca.command_manager._manager.commands}
+        engine = self.module.engine()
+        engine.config["typing_sounds"] = True
+        engine.save()
+        commands["navsounds-toggle-double"]["function"](None, None)
+        self.assertFalse(self.module.engine().config["typing_sounds"])
 
     def test_role_speech_is_dropped_when_a_sound_plays(self):
         generator = self.orca.speech_generator.SpeechGenerator()
@@ -123,10 +146,53 @@ class WiringTestsOrca46(WiringTests):
         event.shouldConsume()
         self.assertEqual(self.played, [])
 
+    def test_single_press_leaves_typing_alone(self):
+        commands = {command["name"]: command for command in self.orca.command_manager._manager.commands}
+        engine = self.module.engine()
+        engine.config["typing_sounds"] = True
+        engine.config["element_sounds"] = True
+        engine.save()
+        commands["navsounds-toggle"]["function"](None, None)
+        engine = self.module.engine()
+        self.assertFalse(engine.config["element_sounds"])
+        self.assertTrue(engine.config["typing_sounds"])
+        # typing still sounds after the object sounds were switched off
+        self.played.clear()
+        self.orca.input_event.KeyboardEvent("a").process()
+        self.assertTrue(self.played, "typing went silent with the object sounds")
+
+    def test_double_press_toggles_typing(self):
+        commands = {command["name"]: command for command in self.orca.command_manager._manager.commands}
+        engine = self.module.engine()
+        engine.config["typing_sounds"] = True
+        engine.save()
+        commands["navsounds-toggle-double"]["function"](None, None)
+        self.assertFalse(self.module.engine().config["typing_sounds"])
+
     def test_role_speech_is_dropped_when_a_sound_plays(self):
         generator = self.orca.speech_generator.SpeechGenerator()
         self.assertEqual(generator._generateRoleName(make_object("push button")), [])
         self.assertEqual(generator._generateRoleName(make_object("paragraph")), ["role"])
+
+    def test_single_press_leaves_typing_alone(self):
+        engine = self.module.engine()
+        engine.config["typing_sounds"] = True
+        engine.config["element_sounds"] = True
+        engine.save()
+        self.assertTrue(self.module._run_shortcut("navsounds-toggle"))
+        engine = self.module.engine()
+        self.assertFalse(engine.config["element_sounds"])
+        self.assertTrue(engine.config["typing_sounds"])
+        self.played.clear()
+        self.orca.input_event.KeyboardEvent("a").shouldConsume()
+        self.assertTrue(self.played, "typing went silent with the object sounds")
+
+    def test_double_press_toggles_typing(self):
+        engine = self.module.engine()
+        engine.config["typing_sounds"] = True
+        engine.save()
+        self.assertTrue(self.module._run_shortcut("navsounds-toggle-double"))
+        self.assertFalse(self.module.engine().config["typing_sounds"])
 
     def test_shortcut_is_registered_and_toggles(self):
         # 46 has no command manager: the bindings are added to the script's list.
@@ -135,7 +201,7 @@ class WiringTestsOrca46(WiringTests):
         self.assertEqual(len(bindings.bindings), 4)
         handler = bindings.bindings[0].handler
         self.assertTrue(handler.function(None, None))
-        self.assertFalse(self.module.engine().config["enabled"])
+        self.assertFalse(self.module.engine().config["element_sounds"])
 
 
 if __name__ == "__main__":

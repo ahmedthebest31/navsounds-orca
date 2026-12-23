@@ -720,14 +720,16 @@ def _toggle_command(event=None, clicks=None):
         else:
             speak("أصوات الكتابة اتقفلت")
         return True
-    eng.config["enabled"] = not eng.config.get("enabled", True)
+    # زي NVDA: ضغطة واحدة بتقفل أصوات العناصر بس. أصوات الكتابة ليها
+    # الضغطة المزدوجة، ومابتتأثرش بالضغطة الواحدة.
+    eng.config["element_sounds"] = not eng.config.get("element_sounds", True)
     eng.save()
-    if eng.config["enabled"]:
+    if eng.config["element_sounds"]:
         eng.play_name("on")
-        speak("أصوات التنقل اشتغلت")
+        speak("أصوات العناصر اشتغلت")
     else:
         eng.play_name("off")
-        speak("أصوات التنقل اتقفلت")
+        speak("أصوات العناصر اتقفلت")
     return True
 
 
