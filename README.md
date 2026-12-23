@@ -221,7 +221,8 @@ three together.
 
 - The original NVDA add-on, its behaviour and all the bundled sounds:
   Ahmed Samy, https://github.com/ahmedthebest31/navsounds (version 2.3.0).
-- The first Orca prototype: Khaled El-Sharkawy.
+- The first Orca prototype: Khaled El-Sharkawy, who released his part of it
+  under the MIT licence, which is compatible with this one.
 
 ## Licence
 
