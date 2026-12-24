@@ -52,9 +52,13 @@ jobs:
           test -s navsounds-orca.tar.gz.sha256
           grep -Eq '^[0-9a-f]{64}  navsounds-orca\.tar\.gz$' navsounds-orca.tar.gz.sha256
           sha256sum -c navsounds-orca.tar.gz.sha256
-          tar tzf navsounds-orca.tar.gz | grep -qx 'navsounds-orca/install.sh'
-          tar xzf navsounds-orca.tar.gz -O navsounds-orca/install.sh \
-            | cmp -s - navsounds-orca-install.sh
+          # Each of these writes to a file first: a pipeline into grep -q or
+          # cmp lets the reader exit before tar has finished writing, tar then
+          # reports "stdout: write error" and the step fails on a good archive.
+          tar tzf navsounds-orca.tar.gz > listing.txt
+          grep -qx 'navsounds-orca/install.sh' listing.txt
+          tar xzf navsounds-orca.tar.gz -O navsounds-orca/install.sh > inner-install.sh
+          cmp -s inner-install.sh navsounds-orca-install.sh
 
       - name: Install from the assets that are about to be published
         run: bash scripts/smoke_install.sh --assets dist
