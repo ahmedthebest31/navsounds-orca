@@ -8,11 +8,21 @@
 ![release: v1.0.0](https://img.shields.io/github/v/release/ahmedthebest31/navsounds-orca)
 ![downloads: 0](https://img.shields.io/github/downloads/ahmedthebest31/navsounds-orca/total)
 
-The [Orca](https://help.gnome.org/users/orca/stable/) screen reader port of
-[Navigation Sound Effects](https://github.com/ahmedthebest31/navsounds), the
-NVDA add-on. Every element you move to plays a sound for its role and state,
-typing can play a keyboard sound (off by default, one checkbox in the
-settings), and the element sounds are switched on and off with one shortcut.
+Navigation Sound Effects lets you scan a page or an app by ear. Every element plays a sound for its type and its state, so you know where you are in a fraction of a second instead of reading every word.
+
+A screen reader tells you what an element is by saying it. That is accurate, and it is slow: a dialog with twenty controls costs twenty sentences, and by the fifteenth you stop listening. A sound says the same thing at once. A button sounds like a button, a heading like a heading, a checked box like a checked box, an edit field like an edit field.
+
+It is not only the type. You hear the state too: a checkbox that is checked, a control that is disabled, a link you have already visited. On YouTube, or in a page of search results, flick through the links and the ones you have opened before sound different, so you know where you have been without reading the titles again.
+
+What it changes in practice:
+
+- A list of forty items can be skimmed in seconds, because every item sounds like an item and the selected one sounds selected.
+- You can tell a checkbox from a button without waiting for the word, and a disabled control from a working one.
+- Typing has a sound, so you hear a key register, and a different one when a field refuses it.
+- Hovering the mouse plays the same sounds, so you are just as fast with it.
+- You can download the packs you want, for the element sounds or for the typing sounds, and every group can be switched off on its own.
+
+It does not replace speech. The screen reader says everything it always said; the sound arrives with it, so you can move quickly and still have the words when you need them.
 
 Free and open source, GPL v2, no telemetry: nothing here talks to anything.
 
@@ -282,22 +292,6 @@ Orca carries on.
 Orca 51 and newer also have a user extension system. It does not provide a
 keystroke hook, so the typing sounds cannot move there yet; that is why this
 release still uses customizations.
-
-## Why navsounds?
-
-A screen reader tells you what an element is by saying it. That is accurate, and it is slow: a dialog with twenty controls costs twenty sentences, and by the fifteenth you stop listening.
-
-A sound says the same thing in a fraction of a second. A button sounds like a button, a heading like a heading, a checked box like a checked box, an edit field like an edit field. You learn the shape of a window by ear instead of by counting words, and the one thing that is different is the one thing that sounds different.
-
-What it changes in practice:
-
-- A list of forty items can be skimmed in seconds, because every item sounds like an item and the selected one sounds selected.
-- You can tell a checkbox from a button without waiting for the word.
-- Typing has a sound, so you hear a key register, and a different one when a field refuses it.
-- Hovering the mouse plays the same sounds on X11, so you are just as fast with it.
-- The whole app gets faster to use, not just shorter to hear: you reach what you want in one sound instead of one sentence.
-
-This add-on does not replace speech. Orca says everything it always said; the sound arrives with it, so you can move quickly and still have the words when you need them.
 
 ## Development
 
