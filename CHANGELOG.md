@@ -3,13 +3,22 @@
 All notable changes to the Orca port are recorded here. The version numbers are
 the port's own; the NVDA add-on it is based on is versioned separately.
 
-## 1.0.0 - 2026-12-23
+## 1.0.0 - 2026-12-24
 
 First release of Navigation Sound Effects for Orca, based on Navigation Sound
 Effects 2.3.0 for NVDA.
 
 ### Added
 
+- A language setting, in the settings window and in the settings file: English,
+  Arabic, or automatic, which follows the desktop's language and picks Arabic
+  only when the system is Arabic. The settings window, the sound explorer and
+  everything the add-on speaks follow it, and the window switches over as soon
+  as the language is picked.
+- Arabic for every message and every role and state name. The English names are
+  unchanged, so the words are still NVDA's; the Arabic names follow NVDA's
+  Arabic translation where it has one and Modern Standard Arabic everywhere
+  else.
 - GitHub Actions on every push and pull request: the test suite on Python 3.10
   to 3.14 under Xvfb, compilation, `shellcheck`, a consistency check between the
   version, the Orca range, the installer's file list and the release asset names,
@@ -40,6 +49,8 @@ Effects 2.3.0 for NVDA.
 
 ### Fixed
 
+- The settings window and the sound explorer were always laid out right to
+  left, even with English text in them. The direction now follows the language.
 - The installer exited 0 even when it refused to install, for example when Orca
   is not installed, so a script that ran it could not tell. It now exits with
   the status of the action.
@@ -65,6 +76,14 @@ Effects 2.3.0 for NVDA.
 
 ### Changed
 
+- The installer prints one line per step and nothing else: it used to print
+  seven numbered steps and a page of detail, and Orca reads every line of that
+  aloud while it installs. The detail is still there behind `status` and
+  `doctor`. The add-on itself prints nothing when it loads and every hook went
+  in; it prints one short line when something could not be installed.
+- The installer, `status`, `doctor` and `packs_check` print in English, as the
+  README does. The log keeps its Arabic tags so an existing log still reads, and
+  the Arabic user guide stays in `Navigation-Sound-Effects-ar.txt`.
 - Six more packs ship alongside the original ones, generated from code by
   `make_packs.py`: `tones`, `wood` and `bells` for elements and `soft`,
   `mechanical` and `typewriter` for typing. The generator now covers every role

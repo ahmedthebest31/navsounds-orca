@@ -90,6 +90,9 @@ orca --replace
 
 ### What the installer does
 
+It prints one line per step and nothing else, because Orca reads the terminal
+aloud while it runs. Anything longer lives behind `status` and `doctor`.
+
 - Checks that Orca is installed, prints the version it found next to the
   supported range, and warns when that version is outside it.
 - Checks for an audio player and for GTK and Atspi, and prints the exact
@@ -132,6 +135,8 @@ too.
 `Insert+Shift+S` opens the settings window, or run `navsounds-settings`.
 Everything is saved to `~/.config/navsounds-orca/config.json`.
 
+- Language: English or Arabic, or automatic, which follows the desktop's own
+  language (Arabic when the system is Arabic, English otherwise).
 - Sound pack for elements and sound pack for typing.
 - Volume.
 - Say element roles: off by default, so the role name is not spoken when the
@@ -148,6 +153,12 @@ Everything is saved to `~/.config/navsounds-orca/config.json`.
 
 The typing options hide when typing sounds are off, and the mouse delay greys
 out when mouse sounds are off, the same way the NVDA add-on's panel behaves.
+
+The window is written right to left in Arabic and left to right in English, and
+it switches as soon as the language is picked. The role and state names are the
+ones NVDA uses in English, so someone coming from the Windows add-on hears the
+same words; the Arabic names follow NVDA's Arabic translation where it has one
+and Modern Standard Arabic everywhere else.
 
 ## Shortcuts
 

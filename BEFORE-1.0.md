@@ -95,3 +95,32 @@ Two defaults changed after this round of testing, and no others:
   whatever volume it already has.
 - Typing sounds start off, unchecked in the settings, the same way the mouse
   hover sounds start off. Turning them on is one checkbox.
+
+## Where this stands at 1.0.0
+
+Closed for 1.0:
+
+- The language switch is built, not just planned. The settings window, the
+  explorer and everything the add-on speaks come in English and in Arabic
+  (فصحى), the default is automatic and follows the desktop's language, and the
+  Arabic role and state names follow NVDA's Arabic translation where it has one.
+  The English names are untouched, so they are still NVDA's words.
+- The installer prints one line per step, and the add-on prints nothing when it
+  loads and every hook went in. The seven numbered steps and the page of detail
+  are behind `status` and `doctor`, as asked.
+- The terminal output is English now: the installer, `status`, `doctor` and
+  `packs_check`. The Arabic guide stays in `Navigation-Sound-Effects-ar.txt`.
+  The log keeps its Arabic tags (`تركيز:` and the rest), because `doctor`,
+  `debug` and the installer read it by those tags and an existing log would
+  otherwise stop being readable. Changing those tags is a separate job: the
+  reader and the writer have to move together.
+
+Still open, and deliberately not touched for 1.0:
+
+- The latency numbers in section 4 still have to come from a real desktop.
+- `install.sh samples` still speaks Arabic numbers and names. It is the tool
+  used to audition sounds, not part of installing, and nothing in it depends on
+  the language setting.
+- Section 3 (file-manager roles and ordering) stays untouched: it is Caja's
+  reporting, not this add-on.
+- Orca 52 is still not supported.
