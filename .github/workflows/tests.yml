@@ -1,0 +1,106 @@
+name: tests
+
+# Runs on every push and every pull request, and is called by the release
+# workflow so a release can never publish without passing the same checks.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_call:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: tests on python ${{ matrix.python }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # The Python versions the distributions that ship Orca 46 to 51 have,
+        # from the oldest (3.10) to the newest (3.14). The add-on has to load
+        # and work on all of them, so none of them is allowed to fail.
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      # The settings-window tests build a real window, so they need a display.
+      # Without one they skip, and this job would quietly prove less.
+      - name: Run the test suite under a virtual display
+        run: |
+          set -euo pipefail
+          if ! command -v xvfb-run >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y xvfb
+          fi
+          xvfb-run -a python -m unittest discover -s tests -v
+
+  checks:
+    name: lint, consistency and sound packs
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Every module compiles
+        run: python -m compileall -q -x '(^|/)(\.git|packs|__pycache__)/' .
+
+      - name: Every shell script parses
+        run: |
+          set -euo pipefail
+          for script in ./*.sh ./scripts/*.sh; do
+            bash -n "$script"
+          done
+
+      - name: Shellcheck finds no errors or warnings
+        run: |
+          set -euo pipefail
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y shellcheck
+          fi
+          shellcheck --severity=warning ./*.sh ./scripts/*.sh
+
+      - name: The version and the Orca range agree everywhere
+        run: python scripts/check_consistency.py
+
+      - name: The bundled sounds match packs.manifest
+        run: python packs_check.py verify .
+
+      # The repository's copies have to be exactly what would ship: already
+      # stripped, and the manifest already up to date. If either drifts, this
+      # fails.
+      - name: The repository's packs are already stripped and recorded
+        run: |
+          set -euo pipefail
+          python packs_check.py strip .
+          python packs_check.py make .
+          git diff --exit-code
+
+      - name: The suite also passes on a machine with no display
+        run: python -m unittest discover -s tests
+
+  install:
+    name: installer end to end, no real Orca
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install, reinstall, status, remove, one-line install
+        run: bash scripts/smoke_install.sh

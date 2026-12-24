@@ -1,4 +1,21 @@
 # -*- coding: utf-8 -*-
+# Navigation Sound Effects for Orca
+# Copyright (C) 2026 Ahmed Samy
+# Copyright (C) 2026 Khaled El-Sharkawy
+#
+# This program is free software; you can redistribute it and/or modify it
+# under the terms of the GNU General Public License as published by the Free
+# Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT
+# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License along with
+# this program; if not, write to the Free Software Foundation, Inc.,
+# 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+
 """أصوات التنقل لأوركا: الجزء الأساسي.
 
 هذا الملف مستقل عن أوركا: فيه الإعدادات، وحزم الأصوات، وخريطة الأدوار
@@ -15,7 +32,11 @@ import time
 import wave
 import zipfile
 
-VERSION = "1.29"
+import navsounds_strings as strings
+import wav_meta
+
+# Based on Navigation Sound Effects 2.3.0 for NVDA.
+VERSION = "1.0.0"
 APP_NAME = "navsounds-orca"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUNDLED_PACKS = os.path.join(HERE, "packs")
@@ -63,18 +84,25 @@ DEFAULTS = {
     "arrow_nav_sounds": True,      # أصوات التنقل بالسهم
     "mouse_sounds": False,         # أصوات مرور الماوس
     "mouse_delay_ms": 50,          # تأخير صوت الماوس زي NVDA
-    "typing_sounds": True,         # أصوات الكتابة
+    "typing_sounds": False,        # أصوات الكتابة: مقفولة افتراضيًا زي أصوات الماوس
     "typing_pack": "1blueSwitch",  # حزمة أصوات الكتابة
     "typing_only_in_text": False,  # الكتابة في حقول الكتابة فقط
     "nav_pack": "default",         # حزمة أصوات العناصر
     # صوت واحد لكل عناصر مدير الملفات، بدل ما كل دور ياخد صوت مختلف.
     # "auto" معناها السلوك القديم: الدور اللي له ملف بياخد ملفه.
     "arrow_sound": "auto",
-    "volume": 50,                  # زي NVDA بالظبط: 50 = نص شدة الملف
+    "volume": 100,                 # 100 زي NVDA: الصوت الكامل هو الافتراضي
     "double_press": "typing",      # الضغط مرتين: "typing" أو "role"
-    "suppress_role_speech": False, # إخفاء اسم الدور من الكلام عند وجود صوت
+    # زي NVDA بالظبط: اسم الدور مابيتقالش لما يبقى للعنصر صوت، والحالات
+    # بتتقال زي ما هي. الاتنين قابلين للتغيير من الإعدادات.
+    "say_roles": False,
+    "say_states": True,
     "toggle_shortcut": "insert_shift_m",
     "sound_player": "",            # فاضي يعني اختيار تلقائي
+    # لاعب واحد بيفضل مفتوح بدل عملية جديدة لكل صوت.
+    "streaming_player": True,
+    # لغة الواجهة والكلام: "auto" معناها لغة سطح المكتب.
+    "language": strings.DEFAULT_CHOICE,
     # الكتابة الكثيفة في السجل: مفتوحة وقت التشخيص بس.
     # مقفولة افتراضيًا عشان الإضافة ماتكتبش على القرص مع كل ضغطة.
     "verbose_log": False,
@@ -88,44 +116,37 @@ SHORTCUTS = {
     "insert_shift_m": {
         "mask": "orca_shift",
         "text": "Insert+Shift+M",
-        "text_ar": "إنزر + Shift + M",
     },
     # اختصار نافذة الإعدادات اللي خالد طلبه: Insert+Shift+S.
     "insert_shift_s": {
         "mask": "orca_shift",
         "text": "Insert+Shift+S",
-        "text_ar": "إنزر + Shift + S",
     },
     "insert_alt_s": {
         "mask": "orca_alt",
         "keycode": 39,
         "text": "Insert+Alt+S",
-        "text_ar": "إنزر + Alt + S",
     },
     "insert_alt_shift_s": {
         "mask": "orca_alt_shift",
         "keycode": 39,
         "text": "Insert+Alt+Shift+S",
-        "text_ar": "إنزر + Alt + Shift + S",
     },
     "insert_ctrl_alt_s": {
         "mask": "orca_ctrl_alt",
         "keycode": 39,
         "text": "Insert+Ctrl+Alt+S",
-        "text_ar": "إنزر + Ctrl + Alt + S",
     },
     "insert_alt_shift_n": {
         "mask": "orca_alt_shift",
         "keycode": 57,
         "text": "Insert+Alt+Shift+N",
-        "text_ar": "إنزر + Alt + Shift + N",
     },
     # اختصار استكشاف الأصوات
     "insert_alt_l": {
         "mask": "orca_alt",
         "keycode": 46,
         "text": "Insert+Alt+L",
-        "text_ar": "إنزر + Alt + L",
     },
 }
 
@@ -186,6 +207,12 @@ def normalize(config):
     if legacy in LEGACY_SHORTCUTS:
         config = dict(config)
         config["toggle_shortcut"] = LEGACY_SHORTCUTS[legacy]
+    # الإصدارات الأولى كان فيها خيار واحد لإخفاء الدور. بنحوّله للخيارين
+    # الجديدين بدل ما القيمة القديمة تتشال في صمت.
+    if "suppress_role_speech" in config:
+        config = dict(config)
+        old = _as_bool(config.pop("suppress_role_speech"), False)
+        config.setdefault("say_roles", not old)
     for key, default in DEFAULTS.items():
         if key not in config:
             continue
@@ -201,6 +228,8 @@ def normalize(config):
     result["mouse_delay_ms"] = _as_int(
         result["mouse_delay_ms"], DEFAULTS["mouse_delay_ms"], 50, 3000)
 
+    if result["language"] not in strings.CHOICES:
+        result["language"] = strings.DEFAULT_CHOICE
     if result["double_press"] not in ("typing", "role"):
         result["double_press"] = DEFAULTS["double_press"]
     if result["toggle_shortcut"] not in SHORTCUTS:
@@ -350,7 +379,7 @@ def default_pack(kind):
     packs = list_packs(kind)
     if not packs:
         return ""
-    preferred = {"nav": ("default",), "typing": ("1blueSwitch", "Classic Typewriter")}
+    preferred = {"nav": ("default",), "typing": ("1blueSwitch",)}
     for name in preferred.get(kind, ()):
         for pack in packs:
             if pack["name"] == name:
@@ -792,6 +821,127 @@ def build_command(player, path, volume=None):
     return None
 
 
+# ---------------------------------------------------------------------------
+# لاعب واحد بيفضل مفتوح
+# ---------------------------------------------------------------------------
+#
+# A player process per sound costs a fork, an exec and a device open every
+# time, and on a slow machine that is the difference between the sound arriving
+# with the movement and arriving after it. paplay reads raw samples from a
+# pipe, so one process stays open and every sound is a write to it.
+
+STREAM_COMMANDS = {
+    "paplay": [
+        "paplay",
+        "--raw",
+        "--format=s16le",
+        "--rate=48000",
+        "--channels=2",
+        "--latency-msec=30",
+    ],
+}
+
+_PCM_CACHE = {}
+
+
+def pcm_bytes(path):
+    """Return (samples, seconds) for a canonical wav, or None if unusable."""
+    cached = _PCM_CACHE.get(path)
+    if cached is not None:
+        return cached
+    try:
+        with wave.open(path, "rb") as handle:
+            if handle.getnchannels() != 2 or handle.getsampwidth() != 2:
+                return None
+            if handle.getframerate() != CANONICAL_FORMAT[2]:
+                return None
+            frames = handle.readframes(handle.getnframes())
+    except Exception:
+        return None
+    item = (frames, len(frames) / float(4 * CANONICAL_FORMAT[2]))
+    if len(_PCM_CACHE) > 512:
+        _PCM_CACHE.clear()
+    _PCM_CACHE[path] = item
+    return item
+
+
+class StreamPlayer(object):
+    """One player process kept open; every sound is written to it as samples."""
+
+    def __init__(self, player):
+        self.player = player
+        self.command = STREAM_COMMANDS.get(player)
+        self.process = None
+        self.busy_until = 0.0
+        self.broken = False
+
+    def supported(self):
+        return bool(self.command) and not self.broken
+
+    def _start(self):
+        self.process = subprocess.Popen(
+            self.command,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+
+    def alive(self):
+        return self.process is not None and self.process.poll() is None
+
+    def stop(self):
+        child, self.process = self.process, None
+        self.busy_until = 0.0
+        if child is None:
+            return
+        try:
+            if child.stdin is not None:
+                child.stdin.close()
+        except Exception:
+            pass
+        try:
+            if child.poll() is None:
+                child.terminate()
+        except Exception:
+            pass
+
+    def play(self, path, replace=True):
+        """Play a canonical wav. False means the fast path could not do it."""
+        item = pcm_bytes(path)
+        if item is None:
+            return False
+        frames, seconds = item
+        now = time.monotonic()
+        if replace and now < self.busy_until:
+            # A new sound replaces the one still playing, as the NVDA add-on
+            # does, so the stream restarts instead of queueing behind it.
+            self.stop()
+        if not self.alive():
+            try:
+                self._start()
+            except Exception:
+                self.broken = True
+                return False
+        try:
+            self.process.stdin.write(frames)
+            self.process.stdin.flush()
+        except Exception:
+            self.stop()
+            self.broken = True
+            return False
+        self.busy_until = now + seconds
+        return True
+
+
+def make_stream_player(player, config):
+    """The streaming player this configuration wants, or None."""
+    if not config.get("streaming_player", DEFAULTS["streaming_player"]):
+        return None
+    stream = StreamPlayer(player)
+    return stream if stream.supported() else None
+
+
 class SoundEngine(object):
     """بيحوّل الطلبات لأصوات ويشغّلها من غير ما يوقف أوركا."""
 
@@ -799,19 +949,19 @@ class SoundEngine(object):
     INTER_OBJECT_GAP = 0.05
     NO_OBJECT_GAP = 0.06
     TYPING_GAP = 0.07
-    MAX_CHILDREN = 12
 
     def __init__(self, config=None, path=None):
         self.config_path = path or config_path()
         self.config = config or load_config(self.config_path)
         self._config_stamp = self._stamp()
-        self._children = []
+        self._current = None
         self._last_nav_time = 0.0
         self._last_nav_key = None
         self.last_source = ""
         self.last_block = ""
         self._last_type_time = 0.0
         self.player = find_player(self.config.get("sound_player", ""))
+        self.stream = make_stream_player(self.player, self.config)
         self._nav_sounds = {}
         self._typing_sounds = []
         self.reload()
@@ -829,7 +979,9 @@ class SoundEngine(object):
         if stamp and stamp != self._config_stamp:
             self._config_stamp = stamp
             self.config = load_config(self.config_path)
+            self.stop()
             self.player = find_player(self.config.get("sound_player", ""))
+            self.stream = make_stream_player(self.player, self.config)
             self.reload()
             return True
         return False
@@ -840,6 +992,7 @@ class SoundEngine(object):
         return ok
 
     def reload(self):
+        strings.set_language(self.config.get("language", strings.DEFAULT_CHOICE))
         nav_dir = resolve_pack_dir("nav", self.config.get("nav_pack"))
         typing_dir = resolve_pack_dir("typing", self.config.get("typing_pack"))
         self._nav_sounds = sound_files(nav_dir)
@@ -850,44 +1003,60 @@ class SoundEngine(object):
     def nav_names(self):
         return set(self._nav_sounds)
 
-    # -- تشغيل ------------------------------------------------------------
-    def _reap(self):
-        alive = []
-        for child in self._children:
-            if child.poll() is None:
-                alive.append(child)
-        self._children = alive[-self.MAX_CHILDREN:]
+    def has_state_sound(self, state_name):
+        """True when the current pack has a sound for the named state."""
+        name = (state_name or "").strip().lower()
+        name = STATE_ALIASES.get(name, name)
+        return bool(name) and name in self._nav_sounds
 
-    def play_file(self, path):
-        """بيشغّل ملف صوت. بيرجع True لو اتشغّل، ومابيرميش استثناء أبدًا."""
+    # -- تشغيل ------------------------------------------------------------
+    def stop(self):
+        """Stops the sound that is playing, if any."""
+        if self.stream is not None:
+            self.stream.stop()
+        child = self._current
+        self._current = None
+        if child is None:
+            return
+        try:
+            if child.poll() is None:
+                child.terminate()
+        except Exception:
+            pass
+
+    def play_file(self, path, replace=True):
+        """Plays a sound file. Returns True when it started, never raises.
+
+        One sound at a time, like the NVDA add-on's single player: the new
+        sound replaces the one that is still playing instead of stacking on
+        top of it.
+        """
         if not path or not self.player:
             return False
         target = canonical_wav(path, self.config.get("volume", DEFAULTS["volume"]))
         self.last_source = path
+        if self.stream is not None and self.stream.play(target, replace=replace):
+            return True
         command = build_command(self.player, target)
         if not command:
             return False
+        self.stop()
         try:
-            self._reap()
-            if len(self._children) >= self.MAX_CHILDREN:
-                # بدل ما نرفض الصوت الجديد ونسكت، بنقفل أقدم صوت شغّال.
-                # الأسهم السريعة كانت بتسكت خالص لما العدد يوصل للحد.
-                oldest = self._children.pop(0)
-                try:
-                    oldest.terminate()
-                except Exception:
-                    pass
-            child = subprocess.Popen(
+            self._current = subprocess.Popen(
                 command,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 start_new_session=True,
             )
-            self._children.append(child)
             return True
         except Exception:
+            self._current = None
             return False
+
+    def terminate(self):
+        """Stops playback. The engine stays usable; this only silences it."""
+        self.stop()
 
     def play_name(self, name):
         key = (name or "").lower()
@@ -905,7 +1074,9 @@ class SoundEngine(object):
             return False
         chosen = random.choice(self._typing_sounds)
         self.last_source = chosen
-        return self.play_file(chosen)
+        # Typing queues instead of cutting the previous click: at speed the
+        # restart would cost a process per key, which is what this avoids.
+        return self.play_file(chosen, replace=False)
 
     # -- قرار الصوت -------------------------------------------------------
     def arrow_file(self):
@@ -1011,7 +1182,7 @@ class SoundEngine(object):
         now = time.monotonic()
         if now - self._last_type_time < self.TYPING_GAP:
             return False
-        if not self.config.get("typing_sounds", True):
+        if not self.config.get("typing_sounds", DEFAULTS["typing_sounds"]):
             return False
         self._last_type_time = now
         return True
@@ -1056,8 +1227,8 @@ def guess_kind(names):
 def import_pack(zip_path, kind=None, root=None):
     """بيستورد حزمة أصوات من zip.
 
-    بيرجع (الاسم الجديد، عدد الملفات، النوع). بيرمي ValueError لو الملف
-    مش صالح.
+    بيرجع (الاسم الجديد، عدد الملفات، النوع، عدد الملفات اللي اتشالت منها
+    ميتاداتا). بيرمي ValueError لو الملف مش صالح.
     """
     root = root or user_packs_root()
     if not zipfile.is_zipfile(zip_path):
@@ -1109,12 +1280,20 @@ def import_pack(zip_path, kind=None, root=None):
         target = os.path.join(root, kind, name)
         os.makedirs(target, exist_ok=True)
         written = 0
+        cleaned = 0
         for stem, info in sorted(flat.items()):
             extension = os.path.splitext(info.filename)[1].lower()
             destination = os.path.join(target, _safe_name(stem) + extension)
             try:
-                with archive.open(info) as source, open(destination, "wb") as sink:
-                    shutil.copyfileobj(source, sink)
+                with archive.open(info) as source:
+                    data = source.read()
+                # الأصوات بتتخزن من غير ميتاداتا، زي الحزم المدمجة بالظبط.
+                if extension == ".wav":
+                    data, removed = wav_meta.strip_bytes(data)
+                    if removed:
+                        cleaned += 1
+                with open(destination, "wb") as sink:
+                    sink.write(data)
                 written += 1
             except Exception:
                 continue
@@ -1126,4 +1305,4 @@ def import_pack(zip_path, kind=None, root=None):
                           handle, ensure_ascii=False, indent=2)
         except Exception:
             pass
-        return name, written, kind
+        return name, written, kind, cleaned

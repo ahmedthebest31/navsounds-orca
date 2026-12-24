@@ -1,4 +1,21 @@
 # -*- coding: utf-8 -*-
+# Navigation Sound Effects for Orca
+# Copyright (C) 2026 Ahmed Samy
+# Copyright (C) 2026 Khaled El-Sharkawy
+#
+# This program is free software; you can redistribute it and/or modify it
+# under the terms of the GNU General Public License as published by the Free
+# Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT
+# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License along with
+# this program; if not, write to the Free Software Foundation, Inc.,
+# 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+
 """أصوات التنقل لأوركا: الجزء اللي بيلتحم بأوركا.
 
 بيتندّه من orca-customizations.py وقت تشغيل أوركا عن طريق install().
@@ -18,7 +35,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import navsounds_core as core  # noqa: E402
+import navsounds_compat as compat  # noqa: E402
+import navsounds_core as core
+import navsounds_strings as strings  # noqa: E402
 
 VERSION = core.VERSION
 
@@ -703,40 +722,32 @@ def _which(name):
 # ---------------------------------------------------------------------------
 
 
-def _toggle_command(event=None):
+def _toggle_command(event=None, clicks=None):
     eng = engine()
-    clicks = 1
-    try:
-        clicks = int(event.getClickCount()) or 1
-    except Exception:
-        clicks = 1
-    # لو الاختصار اتسجل في أوركا واتنادى كمان من نفس الضغطة، بننفّذ مرة
-    # واحدة. المقارنة بنفس الحدث، فضغطتين ورا بعض عاديين بيشتغلوا عادي.
-    global _toggle_last
-    now = time.monotonic()
-    if event is not None and event is _toggle_last[0] and now - _toggle_last[1] < 1.0:
-        return True
-    _toggle_last = (event, now)
+    if clicks is None:
+        clicks = compat.key_click_count(event) if event is not None else 1
     log("اختصار: المفتاح الكلي اشتغل")
     if clicks >= 2:
         if eng.config.get("double_press") == "role":
             speak(_describe_focus(), interrupt=True)
             return True
-        eng.config["typing_sounds"] = not eng.config.get("typing_sounds", True)
+        eng.config["typing_sounds"] = not eng.config.get("typing_sounds", core.DEFAULTS["typing_sounds"])
         eng.save()
         if eng.config["typing_sounds"]:
-            speak("أصوات الكتابة اتفتحت")
+            speak(strings.text("speak.typing_on"))
         else:
-            speak("أصوات الكتابة اتقفلت")
+            speak(strings.text("speak.typing_off"))
         return True
-    eng.config["enabled"] = not eng.config.get("enabled", True)
+    # زي NVDA: ضغطة واحدة بتقفل أصوات العناصر بس. أصوات الكتابة ليها
+    # الضغطة المزدوجة، ومابتتأثرش بالضغطة الواحدة.
+    eng.config["element_sounds"] = not eng.config.get("element_sounds", True)
     eng.save()
-    if eng.config["enabled"]:
+    if eng.config["element_sounds"]:
         eng.play_name("on")
-        speak("أصوات التنقل اشتغلت")
+        speak(strings.text("speak.elements_on"))
     else:
         eng.play_name("off")
-        speak("أصوات التنقل اتقفلت")
+        speak(strings.text("speak.elements_off"))
     return True
 
 
@@ -750,43 +761,13 @@ def _describe_focus():
 
         name = AXObject.get_name(obj) or ""
     except Exception:
-        return "مش عارف العنصر الحالي"
-    role_name = ROLE_NAMES_AR.get(role, role)
+        return strings.text("speak.no_element")
+    role_name = strings.role(role)
     if name:
-        return "%s، %s" % (role_name, name)
+        return "%s, %s" % (role_name, name)
     return role_name
 
 
-ROLE_NAMES_AR = {
-    "push_button": "زر",
-    "toggle_button": "زر تبديل",
-    "check_box": "خانة اختيار",
-    "radio_button": "زر اختيار",
-    "combo_box": "قائمة منسدلة",
-    "link": "رابط",
-    "heading": "عنوان",
-    "list_item": "عنصر قائمة",
-    "tree_item": "عنصر شجرة",
-    "menu_item": "عنصر قائمة",
-    "page_tab": "تبويب",
-    "table": "جدول",
-    "table_cell": "خلية جدول",
-    "slider": "شريط تمرير",
-    "spin_button": "حقل رقمي",
-    "entry": "حقل كتابة",
-    "password_text": "حقل كلمة سر",
-    "terminal": "طرفية",
-    "text": "نص",
-    "static": "نص",
-    "paragraph": "فقرة",
-    "icon": "أيقونة",
-    "image": "صورة",
-    "dialog": "نافذة حوار",
-    "alert": "تنبيه",
-    "status_bar": "شريط حالة",
-    "progress_bar": "شريط تقدم",
-    "tool_tip": "تلميح",
-}
 
 
 def _settings_command(event=None):
@@ -802,14 +783,14 @@ def _explorer_command(event=None):
 def launch_explorer():
     path = os.path.join(HERE, "navsounds_explorer.py")
     if not os.path.isfile(path):
-        speak("ملف استكشاف الأصوات مش موجود")
+        speak(strings.text("speak.explorer_missing"))
         return False
     try:
         subprocess.Popen(
             [sys.executable, path],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL, start_new_session=True)
-        speak("استكشاف الأصوات فتح")
+        speak(strings.text("speak.explorer_opened"))
         return True
     except Exception:
         return False
@@ -818,7 +799,7 @@ def launch_explorer():
 def launch_settings():
     path = os.path.join(HERE, "navsounds_settings.py")
     if not os.path.isfile(path):
-        speak("ملف الإعدادات مش موجود")
+        speak(strings.text("speak.settings_missing"))
         return False
     try:
         subprocess.Popen(
@@ -831,22 +812,164 @@ def launch_settings():
 
 
 # ---------------------------------------------------------------------------
-# تركيب الالتصاقات
+# Installing the Orca hooks
 # ---------------------------------------------------------------------------
+
+# Every Orca difference lives in navsounds_compat. This file only says what to
+# do when Orca reports something.
+
+
+class _PluginHooks(compat.Hooks):
+    """What the compatibility layer calls when Orca does something."""
+
+    def focus_changed(self, obj, previous):
+        if obj is not None and not _same_object(obj, previous):
+            _on_focus(obj)
+
+    def presented(self, obj):
+        if obj is not None:
+            _on_caret(obj)
+
+    def caret_event(self, source):
+        _on_caret_event(source)
+
+    def selection_event(self, source):
+        _on_selection(source)
+
+    def key_event(self, event):
+        _on_key(event)
+
+    def run_shortcut(self, name):
+        return _run_shortcut(name)
+
+    def role_speech_suppressed(self, obj):
+        eng = engine()
+        if eng.config.get("say_roles", False):
+            return False
+        role, states = role_and_states(obj)
+        return bool(eng.nav_sound_for(role, states))
+
+    def state_speech_suppressed(self, state_name, obj):
+        eng = engine()
+        if eng.config.get("say_states", True):
+            return False
+        return eng.has_state_sound(state_name)
+
+
+def _shortcut_specs():
+    """Returns the commands to register, in the form the layer expects."""
+    specs = []
+    toggle = engine().config.get("toggle_shortcut", core.DEFAULT_SHORTCUT)
+    wanted = (
+        (toggle, 1, "navsounds-toggle"),
+        (toggle, 2, "navsounds-toggle-double"),
+        (core.SETTINGS_SHORTCUT, 1, "navsounds-settings"),
+        (core.EXPLORER_SHORTCUT, 1, "navsounds-explorer"),
+    )
+    for shortcut_name, clicks, command_name in wanted:
+        info = core.SHORTCUTS.get(shortcut_name)
+        if not info:
+            continue
+        specs.append({
+            "name": command_name,
+            "description": info["text"],
+            "keysym": info["text"].rsplit("+", 1)[-1].strip().lower(),
+            "mask": info["mask"],
+            "click_count": clicks,
+            "keycode": info.get("keycode"),
+        })
+    return specs
+
+
+def _run_shortcut(name):
+    """Runs one of our commands; Orca calls this when the shortcut is pressed."""
+    if name == "navsounds-settings":
+        _settings_command(None)
+        return True
+    if name == "navsounds-explorer":
+        _explorer_command(None)
+        return True
+    if name == "navsounds-toggle":
+        _toggle_command(clicks=1)
+        return True
+    if name == "navsounds-toggle-double":
+        _toggle_command(clicks=2)
+        return True
+    return False
+
+
+# زي NVDA: صوت الكتابة بيطلع للحرف اللي بيتكتب فعلًا. الديليت والمسح
+# مابيولّدوش حرف، فمالهمش صوت كتابة عند NVDA.
+TYPING_KEYS = ("space", "Return", "KP_Enter")
+
+
+def _modifier_masks():
+    """The modifier bits that mean "this is not typing"."""
+    try:
+        from orca import keybindings
+    except Exception:
+        return 0
+    mask = 0
+    for name in ("CTRL_MODIFIER_MASK", "ALT_MODIFIER_MASK", "ORCA_MODIFIER_MASK"):
+        mask |= int(getattr(keybindings, name, 0) or 0)
+    return mask
+
+
+def _on_key(event):
+    """Plays a typing sound for a key press."""
+    eng = engine()
+    if not compat.key_is_pressed(event):
+        return False
+    if not eng.config.get("typing_sounds", core.DEFAULTS["typing_sounds"]):
+        return False
+    if compat.key_is_modifier(event):
+        return False
+    if compat.key_modifiers(event) & _modifier_masks():
+        return False
+    text = compat.key_name(event)
+    if not text:
+        return False
+    if text not in TYPING_KEYS:
+        if len(text) != 1 or text.isspace():
+            return False
+        # حروف التحكم زي المسح (0x7f) والرجوع (0x08) مش حروف كتابة عند
+        # NVDA، فمالهاش صوت كتابة.
+        if ord(text) < 0x20 or ord(text) == 0x7f:
+            return False
+    if eng.config.get("typing_only_in_text", False) and not _focus_editable():
+        return False
+    if not eng.typing_allowed():
+        return False
+    played = eng.play_typing()
+    log("كتابة: المفتاح %r، الملف %s، اشتغل %s" % (
+        text, os.path.basename(eng.last_source) if played else "مفيش",
+        "نعم" if played else "لأ"))
+    return played
+
+
+def _announce(text):
+    """One short line on the terminal, and only when there is something to say.
+
+    Orca reads the terminal aloud when it was started from one, so a load that
+    went well prints nothing at all: the log holds the detail.
+    """
+    try:
+        print("navsounds-orca: %s" % text, flush=True)
+    except Exception:
+        pass
 
 
 def install():
     """بتتندّه من orca-customizations.py وقت بداية أوركا."""
-    # السطر ده بيتكتب قبل أي حاجة، عشان لو أوركا حمّل نسخة قديمة من مكان
-    # تاني نعرفها من السجل: الإصدار ومن أنهي ملف بالظبط.
     here = os.path.abspath(__file__)
-    log("تحميل: الإصدار %s من %s" % (core.VERSION, here))
-    # ونفس السطر في الترمنال كمان، عشان خالد يقدر يبعته من غير ما يفتح سجل.
+    # The language before anything speaks: from the settings, or the desktop's.
     try:
-        print("navsounds-orca: loaded version %s from %s" % (core.VERSION, here),
-              flush=True)
+        strings.set_language(core.load_config().get("language", strings.DEFAULT_CHOICE))
     except Exception:
         pass
+    # السطر ده بيتكتب قبل أي حاجة، عشان لو أوركا حمّل نسخة قديمة من مكان
+    # تاني نعرفها من السجل: الإصدار ومن أنهي ملف بالظبط.
+    log("تحميل: الإصدار %s من %s" % (core.VERSION, here))
     try:
         from gi.repository import GLib
 
@@ -855,496 +978,34 @@ def install():
         _patch()
 
 
+_bridge = None
+
+
 def _patch():
-    try:
-        from orca import focus_manager, input_event, keybindings, script
-        from orca.scripts import default as default_script
-    except Exception:
+    """Installs every hook through the compatibility layer."""
+    global _bridge
+    if _bridge is not None:
         return False
-
-    if getattr(script.Script, "_navsounds_orca", False):
-        return False
-
-    engine()
-
-    problems = []
-
-    def step(name, function):
-        try:
-            function()
-        except Exception as error:
-            problems.append("%s: %r" % (name, error))
-
-    step("focus", lambda: _wrap_focus(focus_manager))
-    step("present", lambda: _wrap_present(default_script))
-    step("keys", lambda: _wrap_keys(input_event, keybindings))
-    step("bindings", lambda: _wrap_bindings(script, default_script,
-                                           input_event, keybindings))
-    step("events", lambda: _wrap_script_events(default_script))
-    step("speech", _wrap_speech)
-    step("watch", _start_watch)
-
     try:
-        from orca import settings as orca_settings
-
-        log("تحميل: الإصدار %s، مفاتيح أوركا = %s" % (
-            core.VERSION, ", ".join(orca_settings.orcaModifierKeys) or "مفيش"))
-        log("تحميل: اختصار التشغيل = %s" % core.SHORTCUTS.get(
-            engine().config.get("toggle_shortcut", core.DEFAULT_SHORTCUT),
-            {}).get("text", "مفيش"))
-        log("تحميل: اختصار الإعدادات = %s" % core.SHORTCUTS.get(
-            core.SETTINGS_SHORTCUT, {}).get("text", "مفيش"))
-        try:
-            status = core.arrow_status(engine().config)
-            if status["path"]:
-                log("تحميل: صوت الأسهم = %s (%s)" % (
-                    os.path.basename(status["path"]), status["path"]))
-            else:
-                log("تحميل: صوت الأسهم = auto، كل دور بياخد صوته")
-        except Exception as error:
-            log("تحميل: مش قادر أقرا صوت الأسهم: %s" % error)
-        old_settings = core.read_raw_config().get("settings_shortcut")
-        if old_settings:
-            log("تحميل: اختصار إعدادات قديم (%s) اتشال، والجديد = %s" % (
-                old_settings,
-                core.SHORTCUTS.get(core.SETTINGS_SHORTCUT, {}).get("text", "مفيش")))
-        log("تحميل: الماسكات: ORCA=%s SHIFT=%s CTRL=%s ALT=%s ORCA_SHIFT=%s" % (
-            getattr(keybindings, "ORCA_MODIFIER_MASK", "مش موجود"),
-            getattr(keybindings, "SHIFT_MODIFIER_MASK", "مش موجود"),
-            getattr(keybindings, "CTRL_MODIFIER_MASK", "مش موجود"),
-            getattr(keybindings, "ALT_MODIFIER_MASK", "مش موجود"),
-            getattr(keybindings, "ORCA_SHIFT_MODIFIER_MASK", "مش موجود")))
-    except Exception as error:
-        log("تحميل: مش قادر أقرا مفاتيح أوركا: %s" % error)
-
-    _announce("hooks installed: focus=%s keys=%s bindings=%s events=%s problems=%s" % (
-        bool(getattr(focus_manager.FocusManager, "_navsounds_focus", False)),
-        bool(getattr(input_event.KeyboardEvent, "_navsounds_keys", False)),
-        bool(getattr(script.Script, "_navsounds_bindings", False)),
-        bool(getattr(default_script.DefaultScript, "_navsounds_events", False)),
-        " | ".join(problems) if problems else "مفيش"))
-
-    script.Script._navsounds_orca = True
-    return False
-
-
-def _wrap_focus(focus_manager):
-    cls = focus_manager.FocusManager
-    if getattr(cls, "_navsounds_focus", False):
-        return
-    original = cls.set_locus_of_focus
-
-    def set_locus_of_focus(self, event, obj, notify_script=True, force=False):
-        try:
-            old = self.get_locus_of_focus()
-        except Exception:
-            old = None
-        result = original(self, event, obj, notify_script, force)
-        try:
-            if obj is not None and not _same_object(obj, old):
-                _on_focus(obj)
-        except Exception:
-            pass
-        return result
-
-    cls.set_locus_of_focus = set_locus_of_focus
-    cls._navsounds_focus = True
-
-
-def _wrap_present(default_script):
-    cls = default_script.DefaultScript
-    if getattr(cls, "_navsounds_present", False):
-        return
-    original = cls.presentObject
-
-    def presentObject(self, obj, **args):
-        try:
-            if obj is not None:
-                _on_caret(obj)
-        except Exception:
-            pass
-        return original(self, obj, **args)
-
-    cls.presentObject = presentObject
-    cls._navsounds_present = True
-
-
-def _wrap_script_events(default_script):
-    """يسمع أحداث حركة المؤشر والاختيار من غير ما يغيّر كلام أوركا."""
-    cls = default_script.DefaultScript
-    if getattr(cls, "_navsounds_events", False):
-        return
-
-    def make_caret(original):
-        def on_caret_moved(self, event):
-            try:
-                _on_caret_event(getattr(event, "source", None))
-            except Exception:
-                pass
-            return original(self, event)
-
-        return on_caret_moved
-
-    def make_selection(original):
-        def on_selection_changed(self, event):
-            try:
-                _on_selection(getattr(event, "source", None))
-            except Exception:
-                pass
-            return original(self, event)
-
-        return on_selection_changed
-
-    for name, factory in (("onCaretMoved", make_caret),
-                          ("onSelectionChanged", make_selection)):
-        original = getattr(cls, name, None)
-        if original is None:
-            continue
-        try:
-            setattr(cls, name, factory(original))
-        except Exception:
-            pass
-    cls._navsounds_events = True
-
-
-# زي NVDA: صوت الكتابة بيطلع للحرف اللي بيتكتب فعلًا. الديليت
-# والمسح مابيولّدوش حرف، فمالهمش صوت كتابة عند NVDA.
-TYPING_KEYS = ("space", "Return", "KP_Enter")
-
-
-# ---------------------------------------------------------------------------
-# الاختصار من غير تسجيل في أوركا
-# ---------------------------------------------------------------------------
-
-# أوركا بتنادي shouldConsume على كل ضغطة، حتى اللي معاها مفتاح أوركا.
-# عشان كده بنقرا الاختصار من الضغطة نفسها، ومش محتاجين إن أوركا تقبل
-# تسجيل الـ KeyBinding. لو التسجيل شغال كمان، في حماية من التكرار في
-# _toggle_command وفي _run_shortcut.
-
-def _shortcut_flags(keybindings):
-    return {
-        "orca": getattr(keybindings, "ORCA_MODIFIER_MASK", 0),
-        "ctrl": getattr(keybindings, "CTRL_MODIFIER_MASK", 0),
-        "alt": getattr(keybindings, "ALT_MODIFIER_MASK", 0),
-        "shift": getattr(keybindings, "SHIFT_MODIFIER_MASK", 0),
-    }
-
-
-def _log_orca_key(event, keybindings):
-    """كل ضغطة معاها مفتاح أوركا بتتكتب، عشان نشوف الحقيقة بدل التخمين."""
-    try:
-        orca_mask = getattr(keybindings, "ORCA_MODIFIER_MASK", 0)
-        state = int(getattr(event, "modifiers", 0) or 0)
-        if not orca_mask or not state & orca_mask:
-            return
-        keyval = getattr(event, "keyval_name", None)
-        if keyval in (None, ""):
-            keyval = getattr(event, "keyval", None)
-        if keyval in (None, ""):
-            keyval = getattr(event, "event_string", "")
-        expected = core.SHORTCUTS.get(
-            engine().config.get("toggle_shortcut", core.DEFAULT_SHORTCUT), {})
-        log("أوركا+مفتاح: keyval=%s state=%s hex=%s، المتوقع=%s" % (
-            keyval, state, hex(state), expected.get("text", "مفيش")))
-    except Exception as error:
-        log("أوركا+مفتاح: مش قادر أقرا الضغطة: %s" % error)
-
-
-def _shortcut_for_event(event, keybindings):
-    """اسم الاختصار لو الضغطة دي هي واحد من اختصاراتنا، وإلا None."""
-    try:
-        if not event.isPressedKey():
-            return None
-        letter = (event.event_string or "").lower()
-        mods = event.modifiers
-    except Exception:
-        return None
-    if len(letter) != 1 or not letter.isalpha():
-        return None
-    flags = _shortcut_flags(keybindings)
-    if not flags["orca"] or not mods & flags["orca"]:
-        return None
-    wanted = [engine().config.get("toggle_shortcut", core.DEFAULT_SHORTCUT),
-              core.SETTINGS_SHORTCUT, core.EXPLORER_SHORTCUT]
-    for name in wanted:
-        info = core.SHORTCUTS.get(name)
-        if not info:
-            continue
-        if info["text"].rsplit("+", 1)[-1].strip().lower() != letter:
-            continue
-        mask_name = info["mask"]
-        # بنشترط وجود بتات الاختصار بس، ومش بنشترط غياب أي بت تاني،
-        # لأن أوركا ساعات بتضيف بتات مش متوقعة.
-        needed = []
-        if "ctrl" in mask_name:
-            needed.append(flags["ctrl"])
-        if "alt" in mask_name:
-            needed.append(flags["alt"])
-        if "shift" in mask_name:
-            needed.append(flags["shift"])
-        if any(not mods & bit for bit in needed):
-            continue
-        return name
-    return None
-
-
-_shortcut_times = {}
-_toggle_last = (None, 0.0)
-
-
-def _run_shortcut(name, event):
-    """ينفّذ الاختصار من الضغطة نفسها."""
-    if name in (core.SETTINGS_SHORTCUT, core.EXPLORER_SHORTCUT):
-        now = time.monotonic()
-        if now - _shortcut_times.get(name, 0.0) < 1.0:
-            return False
-        _shortcut_times[name] = now
-    log("اختصار: %s اشتغل من الضغطة مباشرة" % name)
-    if name == core.SETTINGS_SHORTCUT:
-        _settings_command(event)
-        return True
-    if name == core.EXPLORER_SHORTCUT:
-        _explorer_command(event)
-        return True
-    _toggle_command(event)
-    return True
-
-
-def _announce(text):
-    """سطر واحد في الترمنال وفي السجل، عشان نعرف الكود اتنفّذ فعلًا."""
-    line = "navsounds-orca: %s (version %s)" % (text, core.VERSION)
-    try:
-        print(line, flush=True)
+        engine()
     except Exception:
         pass
-    log("تحميل: " + line)
-
-
-def _wrap_keys(input_event, keybindings):
-    cls = input_event.KeyboardEvent
-    if getattr(cls, "_navsounds_keys", False):
-        return
-    original = cls.shouldConsume
-
-    def should_consume(self):
-        result = original(self)
-        try:
-            _note_key(self)
-        except Exception:
-            pass
-        try:
-            _log_orca_key(self, keybindings)
-        except Exception:
-            pass
-        try:
-            name = _shortcut_for_event(self, keybindings)
-            if name is not None:
-                _run_shortcut(name, self)
-                # بنستهلك الضغطة عشان الحرف ما يتكتبش في البرنامج اللي قدامه
-                return (True, "navsounds shortcut")
-        except Exception:
-            pass
-        try:
-            _on_key(self, keybindings)
-        except Exception:
-            pass
-        return result
-
-    cls.shouldConsume = should_consume
-    cls._navsounds_keys = True
-    _announce("keyboard hook installed: shouldConsume wrapped")
-
-
-def _on_key(event, keybindings):
-    eng = engine()
+    bridge = compat.Bridge(_PluginHooks(), logger=log)
     try:
-        raw = event.event_string or ""
-    except Exception:
-        raw = ""
-
-    # مفاتيح بنسجّل عنها حتى لو اتسابت، عشان نعرف هي وصلت مسار الكتابة ولا لأ.
-    # المسح والديليت بيوصلوا كحروف تحكم، فبنكتبهم بصيغة مقروءة.
-    notable = raw in ("Delete", "BackSpace", "Return", "KP_Enter", "space",
-                      "\x7f", "\x08")
-    try:
-        pressed = event.isPressedKey()
-    except Exception:
-        pressed = False
-
-    def skip(reason):
-        # بنسجّل على الضغطة بس. الإفلات كان بيطلّع سطر تاني لكل مفتاح
-        # وكان بيوهم إن المفتاح اتساب وهو أصلًا إفلات.
-        if notable and pressed:
-            log("كتابة: المفتاح %r، اتساب: %s" % (raw, reason))
+        report = bridge.install(_shortcut_specs())
+    except Exception as error:
+        log("تحميل: فشل تركيب الالتصاقات: %r" % (error,))
         return False
-
-    if not pressed:
-        return skip("إفلات")
-    if not eng.config.get("typing_sounds", True):
-        return skip("أصوات الكتابة مقفولة")
-    try:
-        if event.isModifierKey():
-            return skip("مفتاح تعديل")
-        modifiers = event.modifiers
-        if modifiers & (keybindings.CTRL_MODIFIER_MASK |
-                        keybindings.ALT_MODIFIER_MASK |
-                        keybindings.ORCA_MODIFIER_MASK):
-            return skip("معاه Ctrl أو Alt أو مفتاح أوركا")
-        text = event.event_string
-    except Exception:
-        return skip("خطأ في قراءة الحدث")
-    if not text:
-        return skip("مفيش اسم مفتاح")
-    if text not in TYPING_KEYS:
-        if len(text) != 1 or text.isspace():
-            return skip("مش مفتاح كتابة عند NVDA")
-        # حروف التحكم زي المسح (0x7f) والرجوع (0x08) مش حروف كتابة عند
-        # NVDA، فمالهاش صوت كتابة. كانت بتاخد صوت حرف.
-        if ord(text) < 0x20 or ord(text) == 0x7f:
-            return skip("حرف تحكم، زي المسح")
-    if eng.config.get("typing_only_in_text", False) and not _focus_editable():
-        return skip("مش جوه حقل كتابة")
-    if not eng.typing_allowed():
-        return skip("أصوات الكتابة متوقفة")
-    played = eng.play_typing()
-    log("كتابة: المفتاح %r، الملف %s، اشتغل %s" % (
-        text, os.path.basename(eng.last_source) if played else "مفيش",
-        "نعم" if played else "لأ"))
-    return played
-
-
-MASK_NAMES = {
-    "orca_shift": "ORCA_SHIFT_MODIFIER_MASK",
-    "orca_alt": "ORCA_ALT_MODIFIER_MASK",
-    "orca_alt_shift": "ORCA_ALT_SHIFT_MODIFIER_MASK",
-    "orca_ctrl": "ORCA_CTRL_MODIFIER_MASK",
-    "orca_ctrl_alt": "ORCA_CTRL_ALT_MODIFIER_MASK",
-}
-
-
-_bindings_logged = [False]
-
-
-def _wrap_bindings(script_module, default_module, input_event, keybindings):
-    handlers = {}
-    try:
-        handlers["toggle"] = input_event.InputEventHandler(
-            _toggle_command, "تشغيل أو إيقاف أصوات التنقل (Navigation Sound Effects)")
-        handlers["settings"] = input_event.InputEventHandler(
-            _settings_command, "فتح إعدادات Navigation Sound Effects")
-        handlers["explorer"] = input_event.InputEventHandler(
-            _explorer_command, "استكشاف الأصوات: اسمع صوت كل دور")
-    except Exception:
-        return
-
-    def report(message):
-        if not _bindings_logged[0]:
-            log("اختصار: " + message)
-
-    def add(bindings, shortcut_key, handler, clicks):
-        info = core.SHORTCUTS.get(shortcut_key)
-        if not info:
-            report("اسم اختصار مش معروف: %s" % shortcut_key)
-            return
-        if handler is None:
-            report("%s: مفيش معالج" % info["text"])
-            return
-        mask_name = MASK_NAMES.get(info["mask"])
-        mask = getattr(keybindings, mask_name, None)
-        if mask is None:
-            report("%s: الماسك %s مش موجود في أوركا" % (info["text"], mask_name))
-            return
-        letter = info["text"].rsplit("+", 1)[-1].strip().lower()
-        added = 0
-        errors = []
-        for keysym in (letter, letter.upper()):
-            try:
-                binding = keybindings.KeyBinding(
-                    keysym, keybindings.defaultModifierMask, mask, handler, clicks)
-                if info.get("keycode"):
-                    binding.keycode = info["keycode"]
-                bindings.add(binding)
-                added += 1
-            except Exception as error:
-                errors.append(str(error))
-        if added:
-            report("اتسجل %s على زرار %s، الماسك %s، ضغطات %d" % (
-                info["text"], info.get("keycode") or "الحرف نفسه",
-                mask_name, clicks))
-        else:
-            report("فشل تسجيل %s: %s" % (info["text"], "; ".join(errors) or "سبب غير معروف"))
-
-    def build(get_key_bindings, self, enabled_only):
-        result = get_key_bindings(self, enabled_only)
-        try:
-            shortcut = engine().config.get("toggle_shortcut", core.DEFAULT_SHORTCUT)
-            add(result, shortcut, handlers.get("toggle"), 1)
-            add(result, shortcut, handlers.get("toggle"), 2)
-            add(result, core.SETTINGS_SHORTCUT, handlers.get("settings"), 1)
-            add(result, core.EXPLORER_SHORTCUT, handlers.get("explorer"), 1)
-        except Exception:
-            pass
-        return result
-
-    for cls, name, flag in (
-        (script_module.Script, "getKeyBindings", "_navsounds_bindings"),
-        (default_module.DefaultScript, "getKeyBindings", "_navsounds_default_bindings"),
-    ):
-        if getattr(cls, flag, False):
-            continue
-        original = getattr(cls, name, None)
-        if original is None:
-            continue
-
-        def make(original=original):
-            def wrapper(self, enabledOnly=True):
-                return build(original, self, enabledOnly)
-            return wrapper
-
-        setattr(cls, name, make())
-        setattr(cls, flag, True)
-
-
-def _all_subclasses(cls):
-    result = []
-    for child in cls.__subclasses__():
-        result.append(child)
-        result.extend(_all_subclasses(child))
-    return result
-
-
-def _wrap_speech():
-    try:
-        from orca import speech_generator
-    except Exception:
-        return
-    classes = [speech_generator.SpeechGenerator]
-    classes.extend(_all_subclasses(speech_generator.SpeechGenerator))
-    for cls in classes:
-        if "_navsounds_role" in cls.__dict__:
-            continue
-        original = getattr(cls, "_generateRoleName", None)
-        if original is None:
-            continue
-
-        def make(original=original):
-            def _generateRoleName(self, obj, **args):
-                try:
-                    eng = engine()
-                    if eng.config.get("suppress_role_speech", False):
-                        role, states = role_and_states(obj)
-                        if eng.nav_sound_for(role, states):
-                            return []
-                except Exception:
-                    pass
-                return original(self, obj, **args)
-            return _generateRoleName
-
-        try:
-            cls._generateRoleName = make()
-            cls._navsounds_role = True
-        except Exception:
-            continue
+    _bridge = bridge
+    log("تحميل: " + report.summary())
+    if not report.supported:
+        log("تحميل: النسخة %s خارج المدى المدعوم (%s). الإضافة هتشتغل "
+            "باللي متاح." % (report.version or "؟", compat.supported_version_text()))
+        _announce("Orca %s is outside the supported range (%s), running with what it has"
+                  % (report.version or "?", compat.supported_version_text()))
+    elif report.missing():
+        _announce("unavailable: %s" % ", ".join(sorted(report.missing())))
+    return False
 
 
 # ---------------------------------------------------------------------------

@@ -1,4 +1,21 @@
 # -*- coding: utf-8 -*-
+# Navigation Sound Effects for Orca
+# Copyright (C) 2026 Ahmed Samy
+# Copyright (C) 2026 Khaled El-Sharkawy
+#
+# This program is free software; you can redistribute it and/or modify it
+# under the terms of the GNU General Public License as published by the Free
+# Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT
+# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License along with
+# this program; if not, write to the Free Software Foundation, Inc.,
+# 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+
 """توليد حزم الأصوات المدمجة.
 
 كل الأصوات هنا متولّدة بالكود (موجات جيبية ونويز متفلتر)، مافيش أي
@@ -27,6 +44,13 @@ PITCH = {
     "halfchecked": 1245, "expanded": 1397,
     "collapsed": 1047, "readonly": 622, "required": 831,
     "disabled": 311, "invalidentry": 277,
+    # الأدوار والحالات اللي الإضافة بتطلبها ومالهاش درجة هنا لحد دلوقتي.
+    # كلها درجات مش مستخدمة فوق، عشان كل صوت يفضل مميّز بالودن.
+    "document": 370, "editbar": 1108, "menubutton": 942, "treeview": 510,
+    "tablecolumnheader": 505, "tablerow": 480, "tablerowheader": 472,
+    "tearoffmenu": 750, "togglebutton": 900,
+    "selected": 1350, "focused": 1290, "haspopup": 1260, "protected": 645,
+    "unavailable": 300, "halfpressed": 1150, "visited": 980,
 }
 
 # مدة كل صوت بالميلي ثانية (الأطول للعناصر المهمة)

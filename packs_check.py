@@ -1,4 +1,21 @@
 # -*- coding: utf-8 -*-
+# Navigation Sound Effects for Orca
+# Copyright (C) 2026 Ahmed Samy
+# Copyright (C) 2026 Khaled El-Sharkawy
+#
+# This program is free software; you can redistribute it and/or modify it
+# under the terms of the GNU General Public License as published by the Free
+# Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT
+# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License along with
+# this program; if not, write to the Free Software Foundation, Inc.,
+# 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+
 """فحص وتنضيف ملفات الأصوات مقابل المانيفست الرسمي.
 
 المانيفست packs.manifest فيه بصمة كل ملف صوت رسمي في الزيب. أي ملف
@@ -6,14 +23,24 @@ wav في packs مش موجود فيه بيبقى ملف قديم من نسخة �
 لأنه كان بيخلي أصوات غلط تشتغل عند المستخدم.
 
 الاستخدام:
-    python3 packs_check.py clean  <root>   يشيل الزيادة ويطبع اسمها
     python3 packs_check.py verify <root>   فحص من غير حذف (للـ doctor)
+    python3 packs_check.py copy   <root> <dest>  ينسخ ملفات المانيفست بس
     python3 packs_check.py make   <root>   يعيد بناء المانيفست
+    python3 packs_check.py strip  <root>   بيشيل ميتاداتا الـRIFF من كل ملفات packs
+
+كل ملف صوت لازم يبقى من غير ميتاداتا: مفيش IART ولا INAM ولا اسم برنامج
+ولا تاريخ. النسخ بيشيلها وهو بينسخ، والاستيراد بيشيلها وهو بيستورد،
+والفحص بيفشل لو لقى ملف فيه ميتاداتا.
+
+مفيش أمر بيحذف أي ملف. التثبيت بيمسح مجلد الإضافة المثبت ويعيد بناءه،
+ومابيلمسش لا مجلد المصدر ولا ملفات المستخدم.
 """
 
 import hashlib
 import os
 import sys
+
+import wav_meta
 
 MANIFEST_NAME = "packs.manifest"
 
@@ -65,22 +92,32 @@ def all_pack_files(root):
     return sorted(found)
 
 
-def clean(root):
-    """يشيل كل wav مش في المانيفست. يرجّع (المتشال، الناقص)."""
-    entries = read_manifest(root)
-    if not entries:
-        return [], []
-    removed = []
+def tagged(root):
+    """يرجّع [(مسار نسبي، أسماء الأجزاء)] لكل ملف فيه ميتاداتا."""
+    found = []
     for rel in all_pack_files(root):
-        if rel not in entries:
-            try:
-                os.remove(os.path.join(project_root(root), rel))
-                removed.append(rel)
-            except OSError:
-                pass
-    missing = [rel for rel in entries
-               if not os.path.isfile(os.path.join(project_root(root), rel))]
-    return removed, missing
+        full = os.path.join(project_root(root), rel)
+        try:
+            with open(full, "rb") as handle:
+                names = wav_meta.metadata_in(handle.read())
+        except OSError:
+            continue
+        if names:
+            found.append((rel, names))
+    return found
+
+
+def strip_all(root):
+    """بيشيل الميتاداتا من كل ملفات packs في المكان. يرجّع (الملفات، الأجزاء)."""
+    files = 0
+    names = []
+    for rel in all_pack_files(root):
+        full = os.path.join(project_root(root), rel)
+        removed = wav_meta.strip_file(full)
+        if removed:
+            files += 1
+            names.extend(removed)
+    return files, names
 
 
 def verify(root):
@@ -130,8 +167,10 @@ def copy(src_root, dst_root):
             continue
         try:
             os.makedirs(os.path.dirname(dst), exist_ok=True)
-            with open(src, "rb") as reader, open(dst, "wb") as writer:
-                writer.write(reader.read())
+            with open(src, "rb") as reader:
+                data, _removed = wav_meta.strip_bytes(reader.read())
+            with open(dst, "wb") as writer:
+                writer.write(data)
         except OSError:
             missing.append(rel)
             continue
@@ -146,26 +185,22 @@ def main(argv):
         print(__doc__.strip())
         return 2
     action, root = argv[1], argv[2]
-    if action == "clean":
-        removed, missing = clean(root)
-        for rel in removed:
-            print("اتشال ملف قديم مش في القايمة الرسمية: %s" % rel)
-        for rel in missing:
-            print("ملف رسمي ناقص: %s" % rel)
-        print("عدد الملفات اللي اتشالت: %d" % len(removed))
-        return 0 if not missing else 1
     if action == "verify":
         extra, missing, wrong = verify(root)
         for rel in extra:
-            print("مشكلة: ملف مش في القايمة الرسمية: %s" % rel)
+            print("problem: a file that is not in the manifest: %s" % rel)
         for rel in missing:
-            print("مشكلة: ملف رسمي ناقص: %s" % rel)
+            print("problem: a manifest file is missing: %s" % rel)
         for rel in wrong:
-            print("مشكلة: بصمة مختلفة: %s" % rel)
+            print("problem: a different checksum: %s" % rel)
+        tagged_files = tagged(root)
+        for rel, names in tagged_files:
+            print("problem: metadata in a sound file: %s (%s)" % (rel, ", ".join(names)))
         total = len(read_manifest(root))
-        print("الملفات الرسمية: %d، الزيادة: %d، الناقص: %d، البصمات الغلط: %d"
-              % (total, len(extra), len(missing), len(wrong)))
-        return 0 if not (extra or missing or wrong) else 1
+        print("manifest files: %d, extra: %d, missing: %d, wrong checksum: %d,"
+              " with metadata: %d"
+              % (total, len(extra), len(missing), len(wrong), len(tagged_files)))
+        return 0 if not (extra or missing or wrong or tagged_files) else 1
     if action == "copy":
         if len(argv) < 4:
             print(__doc__.strip())
@@ -173,14 +208,19 @@ def main(argv):
         dst = argv[3]
         copied, missing, wrong = copy(root, dst)
         for rel in missing:
-            print("ملف رسمي ناقص في المصدر: %s" % rel)
+            print("a manifest file is missing from the source: %s" % rel)
         for rel in wrong:
-            print("بصمة مختلفة بعد النسخ: %s" % rel)
-        print("الملفات الرسمية: %d، اتنسخوا: %d، الناقص: %d، البصمات الغلط: %d"
+            print("a different checksum after copying: %s" % rel)
+        print("manifest files: %d, copied: %d, missing: %d, wrong checksum: %d"
               % (len(read_manifest(root)), copied, len(missing), len(wrong)))
         return 0 if not (missing or wrong) else 1
+    if action == "strip":
+        files, names = strip_all(root)
+        print("metadata removed from %d file(s) (%d chunk(s))" % (files, len(names)))
+        return 0
+
     if action == "make":
-        print("اتكتب المانيفست بعدد %d ملف" % make(root))
+        print("manifest written with %d file(s)" % make(root))
         return 0
     print(__doc__.strip())
     return 2
