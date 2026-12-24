@@ -129,6 +129,35 @@ class SettingsWindowTests(unittest.TestCase):
         self.assertTrue(config["say_roles"])
         self.assertFalse(config["say_states"])
 
+    def test_the_language_option_switches_the_window_over(self):
+        import navsounds_strings as strings
+
+        self.assertEqual(self.window.language_combo.get_model()[0][0],
+                         strings.text("settings.language_auto"))
+        self.window.language_combo.set_active(2)   # Arabic
+        self.pump()
+        self.assertEqual(strings.language(), "ar")
+        self.assertEqual(self.window.master_check.get_label(),
+                         "الأصوات مفعّلة (المفتاح الرئيسي)")
+        self.window.language_combo.set_active(1)   # English
+        self.pump()
+        self.assertEqual(strings.language(), "en")
+        self.assertEqual(self.window.master_check.get_label(),
+                         "Sounds are on (master switch)")
+        self.assertEqual(self.window.collect()["language"], "en")
+
+    def test_arabic_is_written_right_to_left(self):
+        from gi.repository import Gtk
+
+        self.window.language_combo.set_active(2)
+        self.pump()
+        self.assertEqual(self.window.window.get_direction(),
+                         Gtk.TextDirection.RTL)
+        self.window.language_combo.set_active(1)
+        self.pump()
+        self.assertEqual(self.window.window.get_direction(),
+                         Gtk.TextDirection.LTR)
+
     def test_mouse_delay_range_matches_the_original(self):
         adjustment = self.window.mouse_delay.get_adjustment()
         self.assertEqual(adjustment.get_lower(), 50)

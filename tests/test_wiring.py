@@ -141,6 +141,34 @@ class WiringTests(unittest.TestCase):
         commands["navsounds-toggle-double"]["function"](None, None)
         self.assertFalse(self.module.engine().config["typing_sounds"])
 
+    def test_the_spoken_confirmation_follows_the_language(self):
+        engine = self.module.engine()
+        engine.config["language"] = "ar"
+        engine.save()
+        engine.reload()
+        spoken = []
+
+        def record_speech(text, interrupt=True):
+            spoken.append(text)
+            return True
+
+        self.module.speak = record_speech
+        self.module._run_shortcut("navsounds-toggle")
+        self.assertEqual(spoken[-1], "أصوات العناصر متوقفة")
+        self.module._run_shortcut("navsounds-toggle")
+        self.assertEqual(spoken[-1], "أصوات العناصر مفعّلة")
+
+    def test_a_load_that_worked_prints_nothing(self):
+        # Orca reads the terminal aloud, so a load with every hook in place
+        # has to stay quiet; the log holds the detail.
+        import contextlib
+        import io
+
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            self.module.install()
+        self.assertEqual(buffer.getvalue(), "")
+
     def test_role_speech_is_dropped_when_a_sound_plays(self):
         generator = self.orca.speech_generator.SpeechGenerator()
         self.assertEqual(generator._generate_accessible_role(make_object("push button")), [])

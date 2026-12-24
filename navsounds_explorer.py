@@ -53,9 +53,15 @@ STATE_ROWS = (
 
 class Explorer(Gtk.Window):
     def __init__(self):
-        super().__init__(title=strings.text("explorer.title"))
-        self.set_default_size(620, 460)
+        # The language comes from the settings file, before any label exists.
         self.config = core.load_config()
+        strings.set_language(self.config.get("language", strings.DEFAULT_CHOICE))
+        direction = (Gtk.TextDirection.RTL if strings.is_rtl()
+                     else Gtk.TextDirection.LTR)
+        Gtk.Widget.set_default_direction(direction)
+        super().__init__(title=strings.text("explorer.title"))
+        self.set_direction(direction)
+        self.set_default_size(620, 460)
         self.engine = core.SoundEngine(config=self.config)
         self.rows = []
         self._timer = None
