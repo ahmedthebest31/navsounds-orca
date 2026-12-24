@@ -174,11 +174,26 @@ mkdir -p "$home/.config/navsounds-orca"
 echo keep >"$home/.config/navsounds-orca/settings.json"
 
 # --------------------------------------------------------------------------
-# 2. Reinstall: one block, the user's line kept.
+# 2. Install again over the same version: one line, and nothing touched.
 # --------------------------------------------------------------------------
-step "install again"
-as_home "$home" bash "$ROOT/install.sh" >"$WORK/install2.log" 2>&1 \
-    || { cat "$WORK/install2.log"; fail "the second install failed"; }
+step "install again without --force"
+before="$(find "$target" -type f -printf '%p %T@\n' | sort | md5sum)"
+as_home "$home" bash "$ROOT/install.sh" >"$WORK/install-quiet.log" 2>&1 \
+    || { cat "$WORK/install-quiet.log"; fail "the second install failed"; }
+grep -qx "already on $VERSION, nothing to do" "$WORK/install-quiet.log" \
+    || { cat "$WORK/install-quiet.log"; fail "the second install did not say there was nothing to do"; }
+lines="$(wc -l <"$WORK/install-quiet.log")"
+[ "$lines" = "1" ] \
+    || { cat "$WORK/install-quiet.log"; fail "the second install printed $lines lines, not one"; }
+after="$(find "$target" -type f -printf '%p %T@\n' | sort | md5sum)"
+[ "$before" = "$after" ] || fail "the second install touched the installed files"
+
+# --------------------------------------------------------------------------
+# 3. Reinstall with --force: one block, the user's line kept.
+# --------------------------------------------------------------------------
+step "install again with --force"
+as_home "$home" bash "$ROOT/install.sh" install --force >"$WORK/install2.log" 2>&1 \
+    || { cat "$WORK/install2.log"; fail "the forced second install failed"; }
 blocks="$(grep -c '>>> navsounds-orca >>>' "$customizations" || true)"
 [ "$blocks" = "1" ] || fail "expected one hook block after a reinstall, found $blocks"
 grep -q '# my own line' "$customizations" || fail "the reinstall dropped the user's own line"

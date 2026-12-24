@@ -47,6 +47,7 @@ ASSET_NAME="navsounds-orca"
 ACTION="install"
 WANT_VERSION=""
 INSTALL_DEPS=0
+FORCE=0
 
 # المدى المدعوم. نفس الأرقام اللي في navsounds_compat.py.
 ORCA_MIN=46
@@ -58,6 +59,7 @@ parse_args() {
     ACTION="install"
     WANT_VERSION=""
     INSTALL_DEPS=0
+    FORCE=0
     local action_set=0
     while [ $# -gt 0 ]; do
         case "$1" in
@@ -71,6 +73,10 @@ parse_args() {
                 ;;
             --install-deps)
                 INSTALL_DEPS=1
+                shift
+                ;;
+            --force)
+                FORCE=1
                 shift
                 ;;
             -*)
@@ -93,6 +99,7 @@ usage() {
     say "Usage: bash install.sh [install|remove|status|doctor|settings|samples|debug|quiet|loud|arrow]"
     say "With the missing packages: bash install.sh install --install-deps"
     say "A named release: bash install.sh install --version 1.0.0"
+    say "Install again over the same version: bash install.sh install --force"
     say "One sound for every file-manager item: bash install.sh arrow folder"
     say "Back to the old behaviour: bash install.sh arrow auto"
 }
@@ -112,6 +119,28 @@ download() {
     return 1
 }
 
+# The version the "latest" release points at, read from the address the release
+# page redirects to, so an install that is already up to date downloads nothing.
+latest_version() {
+    local page="$RELEASE_BASE/latest" seen=""
+    case "$page" in
+        http://*|https://*) ;;
+        *) return 0 ;;
+    esac
+    if command -v curl >/dev/null 2>&1; then
+        seen="$(curl -fsSL -o /dev/null -w '%{url_effective}' "$page" 2>/dev/null)" || return 0
+    elif command -v wget >/dev/null 2>&1; then
+        seen="$(wget -q --spider -S "$page" 2>&1 \
+            | sed -n 's/^[[:space:]]*[Ll]ocation: //p' | tail -1 | tr -d '\r')" || return 0
+    else
+        return 0
+    fi
+    case "$seen" in
+        */tag/v*) printf '%s' "${seen##*/tag/v}" ;;
+        *) return 0 ;;
+    esac
+}
+
 # بيتشغّل بس لما السكربت يبقى لوحده (سطر واحد من GitHub) أو لما يتطلب إصدار
 # محدد. بينزّل الأرشيف وبصمته، يتحقق، يفك، وبعدين يسلّم لبرنامج التثبيت
 # الحقيقي اللي جوه الأرشيف.
@@ -123,6 +152,22 @@ bootstrap() {
     if [ -n "${NAVSOUNDS_BOOTSTRAPPED:-}" ]; then
         say "The add-on files are not beside the script, and the archive was already downloaded."
         exit 1
+    fi
+    # Nothing is downloaded when the installed version is already the one this
+    # script would install. --force says to go ahead anyway.
+    if [ "$FORCE" -eq 0 ]; then
+        installed="$(addon_version "$TARGET")"
+        if [ -n "$installed" ]; then
+            if [ -n "$WANT_VERSION" ]; then
+                wanted="$WANT_VERSION"
+            else
+                wanted="$(latest_version)"
+            fi
+            if [ -n "$wanted" ] && [ "$installed" = "$wanted" ]; then
+                say "already on $installed, nothing to do"
+                exit 0
+            fi
+        fi
     fi
     if [ -n "$WANT_VERSION" ]; then
         base="$RELEASE_BASE/download/v$WANT_VERSION"
@@ -161,11 +206,11 @@ bootstrap() {
         exit 1
     fi
     say "Checksum verified."
-    if [ "$INSTALL_DEPS" -eq 1 ]; then
-        NAVSOUNDS_BOOTSTRAPPED=1 bash "$tmp/$ASSET_NAME/install.sh" "$ACTION" --install-deps
-    else
-        NAVSOUNDS_BOOTSTRAPPED=1 bash "$tmp/$ASSET_NAME/install.sh" "$ACTION"
-    fi
+    extra=""
+    [ "$INSTALL_DEPS" -eq 1 ] && extra="--install-deps"
+    [ "$FORCE" -eq 1 ] && extra="$extra --force"
+    # shellcheck disable=SC2086
+    NAVSOUNDS_BOOTSTRAPPED=1 bash "$tmp/$ASSET_NAME/install.sh" "$ACTION" $extra
     status=$?
     exit $status
 }
@@ -202,9 +247,16 @@ PYEOF
 
 addon_version() {
     python3 - "$1" <<'PYEOF' 2>/dev/null
+import os
 import sys
 
-sys.path.insert(0, sys.argv[1])
+folder = sys.argv[1]
+# Without this, a folder that holds no add-on still imports navsounds_core
+# from the working directory and reports the version of whatever is there.
+if not os.path.isfile(os.path.join(folder, "navsounds_core.py")):
+    print("")
+    raise SystemExit(0)
+sys.path.insert(0, folder)
 try:
     import navsounds_core
 
@@ -273,6 +325,15 @@ install_block() {
 
     # The first line names the version being installed, so a script can read it.
     INSTALLING="$(addon_version "$HERE")"
+    # An install from a folder or an unpacked archive has already done the work
+    # by the time it gets here, so the same rule applies: same version, stop.
+    if [ "$FORCE" -eq 0 ] && [ -n "$INSTALLING" ]; then
+        INSTALLED_NOW="$(addon_version "$TARGET")"
+        if [ -n "$INSTALLED_NOW" ] && [ "$INSTALLED_NOW" = "$INSTALLING" ]; then
+            say "already on $INSTALLED_NOW, nothing to do"
+            return 0
+        fi
+    fi
     say "Installing Navigation Sound Effects for Orca${INSTALLING:+ $INSTALLING}"
     if ! orca_binary; then
         say "Orca is not installed, and this add-on runs inside it: sudo apt install -y orca"
@@ -406,6 +467,11 @@ parse_args "$@"
 
 if [ -n "$WANT_VERSION" ] && [ "$ACTION" != "install" ]; then
     say "--version is only accepted with install."
+    exit 1
+fi
+
+if [ "$FORCE" -eq 1 ] && [ "$ACTION" != "install" ]; then
+    say "--force is only accepted with install."
     exit 1
 fi
 
