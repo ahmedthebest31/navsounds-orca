@@ -149,11 +149,11 @@ home="$WORK/home-install"
 new_home "$home"
 as_home "$home" bash "$ROOT/install.sh" >"$WORK/install.log" 2>&1 \
     || { cat "$WORK/install.log"; fail "install.sh failed"; }
-grep -q "الإصدار المثبت: $VERSION" "$WORK/install.log" \
+grep -q "Installing Navigation Sound Effects for Orca $VERSION" "$WORK/install.log" \
     || { cat "$WORK/install.log"; fail "the installer did not report version $VERSION"; }
-grep -q "أوركا الموجود: 47.0" "$WORK/install.log" \
+grep -q "Orca 47.0 (supported: 46 to 51)" "$WORK/install.log" \
     || { cat "$WORK/install.log"; fail "the installer did not read the Orca version"; }
-grep -q "المدى المدعوم" "$WORK/install.log" \
+grep -q "(supported: 46 to 51)" "$WORK/install.log" \
     || fail "the installer did not print the supported range"
 
 target="$home/.local/share/orca/navsounds-orca"
@@ -189,9 +189,9 @@ grep -q '# my own line' "$customizations" || fail "the reinstall dropped the use
 step "status"
 as_home "$home" bash "$ROOT/install.sh" status >"$WORK/status.log" 2>&1 \
     || { cat "$WORK/status.log"; fail "status failed"; }
-grep -q "الإضافة: $VERSION" "$WORK/status.log" \
+grep -q "Add-on: $VERSION" "$WORK/status.log" \
     || { cat "$WORK/status.log"; fail "status did not report the installed version"; }
-if grep -q "ناقص:" "$WORK/status.log"; then
+if grep -q "missing:" "$WORK/status.log"; then
     cat "$WORK/status.log"
     fail "status reports a missing file"
 fi
@@ -224,7 +224,7 @@ else
         cat "$WORK/noorca.log"
         fail "the installer installed without Orca"
     fi
-    grep -q "أوركا مش متثبت" "$WORK/noorca.log" \
+    grep -q "Orca is not installed" "$WORK/noorca.log" \
         || { cat "$WORK/noorca.log"; fail "the refusal did not say Orca is missing"; }
 fi
 
@@ -241,7 +241,7 @@ as_home "$home" env NAVSOUNDS_RELEASE_BASE="file://$mirror" \
     || { cat "$WORK/latest.log"; fail "the one-line install failed"; }
 [ -f "$home/.local/share/orca/navsounds-orca/navsounds_orca.py" ] \
     || fail "the one-line install did not install the add-on"
-grep -q "الإصدار المثبت: $VERSION" "$WORK/latest.log" \
+grep -q "Installing Navigation Sound Effects for Orca $VERSION" "$WORK/latest.log" \
     || { cat "$WORK/latest.log"; fail "the one-line install did not install version $VERSION"; }
 
 step "one-line install, pinned version"
@@ -251,7 +251,7 @@ as_home "$home" env NAVSOUNDS_RELEASE_BASE="file://$mirror" \
     bash "$WORK/only-script/navsounds-orca-install.sh" install --version "$VERSION" \
     >"$WORK/pinned.log" 2>&1 \
     || { cat "$WORK/pinned.log"; fail "the pinned install failed"; }
-grep -q "الإصدار $VERSION" "$WORK/pinned.log" \
+grep -q "Downloading the release $VERSION" "$WORK/pinned.log" \
     || { cat "$WORK/pinned.log"; fail "the pinned install did not ask for version $VERSION"; }
 
 step "one-line install, --install-deps is passed through"
@@ -276,7 +276,7 @@ if as_home "$home" env NAVSOUNDS_RELEASE_BASE="file://$WORK/mirror-bad" \
     cat "$WORK/tampered.log"
     fail "the installer accepted an archive whose checksum does not match"
 fi
-grep -q "البصمة مش مطابقة" "$WORK/tampered.log" \
+grep -q "The checksum does not match" "$WORK/tampered.log" \
     || { cat "$WORK/tampered.log"; fail "the tampered archive was not refused with the checksum message"; }
 [ -d "$home/.local/share/orca/navsounds-orca" ] \
     && fail "the tampered archive was installed anyway"
@@ -292,7 +292,7 @@ if as_home "$home" env NAVSOUNDS_RELEASE_BASE="file://$WORK/mirror-nosum" \
     cat "$WORK/nosum.log"
     fail "the installer installed without a published checksum"
 fi
-grep -q "مفيش ملف بصمة" "$WORK/nosum.log" \
+grep -q "The release has no checksum file" "$WORK/nosum.log" \
     || { cat "$WORK/nosum.log"; fail "the missing checksum was not named as the reason"; }
 
 # --------------------------------------------------------------------------

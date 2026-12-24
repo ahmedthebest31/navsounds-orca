@@ -948,27 +948,28 @@ def _on_key(event):
 
 
 def _announce(text):
-    """سطر واحد في الترمنال وفي السجل، عشان نعرف الكود اتنفّذ فعلًا."""
-    line = "navsounds-orca: %s (version %s)" % (text, core.VERSION)
+    """One short line on the terminal, and only when there is something to say.
+
+    Orca reads the terminal aloud when it was started from one, so a load that
+    went well prints nothing at all: the log holds the detail.
+    """
     try:
-        print(line, flush=True)
+        print("navsounds-orca: %s" % text, flush=True)
     except Exception:
         pass
-    log("تحميل: " + line)
 
 
 def install():
     """بتتندّه من orca-customizations.py وقت بداية أوركا."""
-    # السطر ده بيتكتب قبل أي حاجة، عشان لو أوركا حمّل نسخة قديمة من مكان
-    # تاني نعرفها من السجل: الإصدار ومن أنهي ملف بالظبط.
     here = os.path.abspath(__file__)
-    log("تحميل: الإصدار %s من %s" % (core.VERSION, here))
-    # ونفس السطر في الترمنال كمان، عشان يبقى سهل يتنسخ من غير ما نفتح سجل.
+    # The language before anything speaks: from the settings, or the desktop's.
     try:
-        print("navsounds-orca: loaded version %s from %s" % (core.VERSION, here),
-              flush=True)
+        strings.set_language(core.load_config().get("language", strings.DEFAULT_CHOICE))
     except Exception:
         pass
+    # السطر ده بيتكتب قبل أي حاجة، عشان لو أوركا حمّل نسخة قديمة من مكان
+    # تاني نعرفها من السجل: الإصدار ومن أنهي ملف بالظبط.
+    log("تحميل: الإصدار %s من %s" % (core.VERSION, here))
     try:
         from gi.repository import GLib
 
@@ -997,10 +998,13 @@ def _patch():
         return False
     _bridge = bridge
     log("تحميل: " + report.summary())
-    _announce("hooks: " + report.summary())
     if not report.supported:
         log("تحميل: النسخة %s خارج المدى المدعوم (%s). الإضافة هتشتغل "
             "باللي متاح." % (report.version or "؟", compat.supported_version_text()))
+        _announce("Orca %s is outside the supported range (%s), running with what it has"
+                  % (report.version or "?", compat.supported_version_text()))
+    elif report.missing():
+        _announce("unavailable: %s" % ", ".join(sorted(report.missing())))
     return False
 
 

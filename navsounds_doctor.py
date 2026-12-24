@@ -16,11 +16,10 @@
 # this program; if not, write to the Free Software Foundation, Inc.,
 # 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 
-"""فحص إضافة أصوات التنقل. بيقول إيه اللي ناقص بالعربي."""
+"""The add-on's own check. It says, in English, what is missing."""
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 
@@ -49,21 +48,21 @@ class Report(object):
         self.lines = []
 
     def ok(self, text):
-        self.lines.append("تمام: " + text)
+        self.lines.append("ok: " + text)
 
     def bad(self, text):
-        self.lines.append("مشكلة: " + text)
+        self.lines.append("problem: " + text)
         self.problems.append(text)
 
     def note(self, text):
-        self.lines.append("ملاحظة: " + text)
+        self.lines.append("note: " + text)
 
 
 def check_python(report):
     if sys.version_info >= (3, 8):
-        report.ok("بايثون %d.%d" % sys.version_info[:2])
+        report.ok("Python %d.%d" % sys.version_info[:2])
     else:
-        report.bad("بايثون قديم (%d.%d). أوركا 46 محتاج بايثون 3.8 أو أحدث."
+        report.bad("Python %d.%d is too old. Orca 46 needs Python 3.8 or newer."
                    % sys.version_info[:2])
 
 
@@ -81,15 +80,15 @@ def check_orca(report):
     except Exception:
         version = ""
     if not version:
-        report.bad("مش قادر أقرا نسخة أوركا. أوركا متثبت؟")
+        report.bad("Cannot read Orca's version. Is Orca installed?")
         return
     if compat is None:
-        report.ok("أوركا %s" % version)
+        report.ok("Orca %s" % version)
         return
     if compat.is_supported(version):
-        report.ok("أوركا %s (المدعوم: %s)" % (version, compat.supported_version_text()))
+        report.ok("Orca %s (supported: %s)" % (version, compat.supported_version_text()))
     else:
-        report.bad("أوركا %s خارج المدى المدعوم (%s). الإضافة هتشتغل باللي متاح."
+        report.bad("Orca %s is outside the supported range (%s). The add-on runs with what it has."
                    % (version, compat.supported_version_text()))
 
 
@@ -100,46 +99,46 @@ def check_gtk(report):
         gi.require_version("Gtk", "3.0")
         from gi.repository import Gtk  # noqa: F401
 
-        report.ok("مكتبة GTK 3 موجودة (نافذة الإعدادات بتشتغل)")
+        report.ok("GTK 3 is present, so the settings window can open")
     except Exception:
-        report.bad("مكتبة GTK 3 مش موجودة. ثبّتها: sudo apt install -y python3-gi gir1.2-gtk-3.0")
+        report.bad("GTK 3 is missing. Install it: sudo apt install -y python3-gi gir1.2-gtk-3.0")
     try:
         import gi
 
         gi.require_version("Atspi", "2.0")
         from gi.repository import Atspi  # noqa: F401
 
-        report.ok("مكتبة Atspi موجودة")
+        report.ok("Atspi is present")
     except Exception:
-        report.bad("مكتبة Atspi مش موجودة. ثبّتها: sudo apt install -y python3-pyatspi "
-                   "gir1.2-atspi-2.0 (أوركا نفسه محتاجها).")
+        report.bad("Atspi is missing. Install it: sudo apt install -y python3-pyatspi "
+                   "gir1.2-atspi-2.0 (Orca itself needs it).")
 
 
 def check_player(report):
     player = core.find_player()
     if player:
-        report.ok("برنامج تشغيل الصوت: %s" % player)
+        report.ok("Audio player: %s" % player)
     else:
-        report.bad("مفيش برنامج لتشغيل الصوت. ثبّت واحد: "
-                   "sudo apt install -y pulseaudio-utils (paplay) "
-                   "أو alsa-utils (aplay) أو ffmpeg (ffplay).")
+        report.bad("No audio player. Install one: "
+                   "sudo apt install -y pulseaudio-utils (paplay), "
+                   "alsa-utils (aplay) or ffmpeg (ffplay).")
 
 
 def check_packs(report):
-    for kind, label in (("nav", "أصوات العناصر"), ("typing", "أصوات الكتابة")):
+    for kind, label in (("nav", "element sounds"), ("typing", "typing sounds")):
         packs = core.list_packs(kind)
         if not packs:
-            report.bad("مفيش حزم %s. أعد تثبيت الإضافة." % label)
+            report.bad("No %s packs. Install the add-on again." % label)
             continue
         for pack in packs:
             sounds = core.sound_files(pack["path"])
             if not sounds:
-                report.bad("حزمة %s (%s) مافيهاش أصوات." % (pack["name"], label))
-        report.ok("%s: %d حزمة" % (label, len(packs)))
+                report.bad("Pack %s (%s) has no sounds." % (pack["name"], label))
+        report.ok("%s: %d packs" % (label, len(packs)))
     sounds = core.sound_files(core.resolve_pack_dir("nav", core.default_pack("nav")))
     for needed in ("button", "link", "heading", "editabletext"):
         if needed not in sounds:
-            report.bad("صوت %s ناقص من الحزمة الأساسية." % needed)
+            report.bad("The sound %s is missing from the default pack." % needed)
     check_manifest(report)
 
 
@@ -152,19 +151,19 @@ def check_manifest(report):
     root = os.path.dirname(os.path.abspath(__file__))
     extra, missing, wrong = packs_check.verify(root)
     if extra:
-        report.bad("فيه %d ملف صوت مش في القايمة الرسمية (ملفات قديمة):" % len(extra))
+        report.bad("%d sound files are not in the manifest (left over from an older install):" % len(extra))
         for rel in extra[:10]:
             report.note("   %s" % rel)
         if len(extra) > 10:
-            report.note("   وفيه %d كمان" % (len(extra) - 10))
-        report.note("   الحل: أعد التثبيت: bash install.sh install (بيستبدل مجلد الإضافة،"
-                    " ومابيمسحش أي ملف من عندك).")
+            report.note("   and %d more" % (len(extra) - 10))
+        report.note("   Fix: install again: bash install.sh install (it replaces the add-on"
+                    " folder and never deletes a file of yours).")
     if missing:
-        report.bad("فيه %d ملف صوت رسمي ناقص." % len(missing))
+        report.bad("%d sound files from the manifest are missing." % len(missing))
         for rel in missing[:10]:
             report.note("   %s" % rel)
     if wrong:
-        report.bad("فيه %d ملف بصمتهم مختلفة عن الأصل." % len(wrong))
+        report.bad("%d sound files do not match their checksum." % len(wrong))
         for rel in wrong[:10]:
             report.note("   %s" % rel)
     try:
@@ -172,49 +171,49 @@ def check_manifest(report):
     except Exception:
         tagged = []
     if tagged:
-        report.bad("فيه %d ملف صوت فيه ميتاداتا." % len(tagged))
+        report.bad("%d sound files still carry metadata." % len(tagged))
         for rel, names in tagged[:10]:
             report.note("   %s (%s)" % (rel, ", ".join(names)))
     if not (extra or missing or wrong or tagged):
-        report.ok("ملفات الأصوات مطابقة للقايمة الرسمية (%d ملف)، ومن غير ميتاداتا."
+        report.ok("The sounds match the manifest (%d files) and carry no metadata."
                   % len(packs_check.read_manifest(root)))
 
 
 def check_config(report):
     path = core.config_path()
     if not os.path.exists(path):
-        report.note("ملف الإعدادات لسه مافيش. هيتعمل أول ما تحفظ من النافذة.")
+        report.note("No settings file yet. One is written the first time you save from the window.")
         return
     try:
         with open(path, "r", encoding="utf-8") as handle:
             json.load(handle)
-        report.ok("ملف الإعدادات سليم: %s" % path)
+        report.ok("The settings file is readable: %s" % path)
     except Exception as error:
-        report.bad("ملف الإعدادات فيه مشكلة (%s). امسحه وافتح الإعدادات من جديد: %s"
+        report.bad("The settings file has a problem (%s). Delete it and open the settings again: %s"
                    % (error, path))
 
 
 def check_orca_hook(report):
     path = customizations_path()
     if not os.path.exists(path):
-        report.bad("ملف تخصيص أوركا مش موجود: %s. شغّل: bash install.sh" % path)
+        report.bad("orca-customizations.py is missing: %s. Run: bash install.sh" % path)
         return
     try:
         with open(path, "r", encoding="utf-8") as handle:
             text = handle.read()
     except Exception as error:
-        report.bad("مش قادر أقرا ملف تخصيص أوركا: %s" % error)
+        report.bad("Cannot read orca-customizations.py: %s" % error)
         return
     if BEGIN in text and END in text:
-        report.ok("الإضافة مربوطة بأوركا في %s" % path)
+        report.ok("The add-on is hooked into Orca in %s" % path)
     else:
-        report.bad("الإضافة مش مربوطة بأوركا. شغّل: bash install.sh")
+        report.bad("The add-on is not hooked into Orca. Run: bash install.sh")
     result = subprocess.run([sys.executable, "-m", "py_compile", path],
                             capture_output=True)
     if result.returncode == 0:
-        report.ok("ملف تخصيص أوركا بيتصرّف من غير أخطاء")
+        report.ok("orca-customizations.py compiles without errors")
     else:
-        report.bad("ملف تخصيص أوركا فيه خطأ في الصياغة. جرّب: bash install.sh")
+        report.bad("orca-customizations.py has a syntax error. Try: bash install.sh")
 
 
 def check_orca_running(report):
@@ -225,18 +224,18 @@ def check_orca_running(report):
     except Exception:
         running = False
     if running:
-        report.ok("أوركا شغال دلوقتي")
+        report.ok("Orca is running now")
     else:
-        report.note("أوركا مش شغال دلوقتي. شغّله وبعدين: orca --replace")
+        report.note("Orca is not running now. Start it, then: orca --replace")
 
 
 def check_session(report):
     session = os.environ.get("XDG_SESSION_TYPE", "")
     if session == "wayland":
-        report.note("الجلسة Wayland. أصوات العناصر والكتابة بتشتغل، لكن صوت مرور "
-                    "الماوس محتاج جلسة X11.")
+        report.note("The session is Wayland. Element and typing sounds work; mouse "
+                    "hover sounds need an X11 session.")
     elif session:
-        report.ok("نوع الجلسة: %s" % session)
+        report.ok("Session type: %s" % session)
 
 
 def check_sound(report, play=False):
@@ -250,17 +249,17 @@ def check_sound(report, play=False):
         return
     command = core.build_command(player, core.canonical_wav(path, 50))
     if not command:
-        report.bad("مش قادر أجهّز أمر تشغيل الصوت.")
+        report.bad("Cannot build the audio player command.")
         return
-    report.ok("أمر التشغيل جاهز: %s" % " ".join(command))
+    report.ok("Player command: %s" % " ".join(command))
     if play:
         try:
             subprocess.Popen(command, stdin=subprocess.DEVNULL,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              start_new_session=True)
-            report.note("شغّلت صوت تجربة. لو ماسمعتوش، المشكلة في مخرج الصوت.")
+            report.note("Played a test sound. If you did not hear it, the problem is the audio output.")
         except Exception as error:
-            report.bad("تشغيل صوت التجربة فشل: %s" % error)
+            report.bad("The test sound failed: %s" % error)
 
 
 def main(argv):
@@ -276,15 +275,15 @@ def main(argv):
     check_session(report)
     check_sound(report, play="--sound" in argv)
 
-    print("فحص إضافة Navigation Sound Effects لأوركا، الإصدار %s" % core.VERSION)
+    print("Navigation Sound Effects for Orca, version %s" % core.VERSION)
     print("=" * 40)
     for line in report.lines:
         print(line)
     print("=" * 40)
     if report.problems:
-        print("فيه %d مشكلة محتاجة حل." % len(report.problems))
+        print("%d problem(s) to fix." % len(report.problems))
         return 1
-    print("مفيش مشاكل.")
+    print("No problems.")
     return 0
 
 

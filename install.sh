@@ -74,7 +74,7 @@ parse_args() {
                 shift
                 ;;
             -*)
-                say "خيار مش معروف: $1"
+                say "Unknown option: $1"
                 usage
                 exit 1
                 ;;
@@ -90,11 +90,11 @@ parse_args() {
 }
 
 usage() {
-    say "الاستخدام: bash install.sh [install|remove|status|doctor|settings|samples|debug|quiet|loud|arrow]"
-    say "تثبيت الحزم الناقصة كمان: bash install.sh install --install-deps"
-    say "تثبيت إصدار محدد: bash install.sh install --version 1.0.0"
-    say "صوت التنقل الواحد زي صوت المجلدات: bash install.sh arrow folder"
-    say "ترجيع السلوك القديم: bash install.sh arrow auto"
+    say "Usage: bash install.sh [install|remove|status|doctor|settings|samples|debug|quiet|loud|arrow]"
+    say "With the missing packages: bash install.sh install --install-deps"
+    say "A named release: bash install.sh install --version 1.0.0"
+    say "One sound for every file-manager item: bash install.sh arrow folder"
+    say "Back to the old behaviour: bash install.sh arrow auto"
 }
 
 download() {
@@ -108,7 +108,7 @@ download() {
         wget -q "$url" -O "$target"
         return $?
     fi
-    say "محتاج curl أو wget عشان أنزّل الإصدار."
+    say "curl or wget is needed to download the release."
     return 1
 }
 
@@ -117,50 +117,50 @@ download() {
 # الحقيقي اللي جوه الأرشيف.
 bootstrap() {
     if [ -n "$WANT_VERSION" ] && [ "$ACTION" != "install" ]; then
-        say "--version بيتستخدم مع install بس."
+        say "--version is only accepted with install."
         exit 1
     fi
     if [ -n "${NAVSOUNDS_BOOTSTRAPPED:-}" ]; then
-        say "ملفات الإضافة مش موجودة جانب السكربت، والأرشيف اتحمّل قبل كده."
+        say "The add-on files are not beside the script, and the archive was already downloaded."
         exit 1
     fi
     if [ -n "$WANT_VERSION" ]; then
         base="$RELEASE_BASE/download/v$WANT_VERSION"
-        label="الإصدار $WANT_VERSION"
+        label="release $WANT_VERSION"
     else
         base="$RELEASE_BASE/latest/download"
-        label="آخر إصدار"
+        label="latest release"
     fi
-    say "بجيب $label من $base"
+    say "Downloading the $label"
     if ! command -v tar >/dev/null 2>&1; then
-        say "محتاج tar لفك الأرشيف."
+        say "tar is needed to unpack the archive."
         exit 1
     fi
-    tmp="$(mktemp -d)" || { say "مش قادر أعمل مجلد مؤقت."; exit 1; }
+    tmp="$(mktemp -d)" || { say "Cannot make a temporary folder."; exit 1; }
     trap 'rm -rf "$tmp"' EXIT
     if ! download "$base/$ASSET_NAME.tar.gz" "$tmp/$ASSET_NAME.tar.gz"; then
-        say "فشل تنزيل $base/$ASSET_NAME.tar.gz"
-        say "لو الإصدارات لسه مش منشورة، نزّل ملف zip واستخدم: bash install.sh"
+        say "Could not download $base/$ASSET_NAME.tar.gz"
+        say "If nothing is published yet, unpack a zip and run: bash install.sh"
         exit 1
     fi
     if download "$base/$ASSET_NAME.tar.gz.sha256" "$tmp/$ASSET_NAME.tar.gz.sha256"; then
         if ! (cd "$tmp" && sha256sum -c "$ASSET_NAME.tar.gz.sha256"); then
-            say "البصمة مش مطابقة. مش هثبّت حاجة من غير تحقق."
+            say "The checksum does not match. Nothing is installed without it."
             exit 1
         fi
     else
-        say "مفيش ملف بصمة جانب الإصدار. مش هثبّت من غير تحقق."
+        say "The release has no checksum file. Nothing is installed without it."
         exit 1
     fi
     if ! tar -xzf "$tmp/$ASSET_NAME.tar.gz" -C "$tmp"; then
-        say "الأرشيف مش سليم."
+        say "The archive is not readable."
         exit 1
     fi
     if [ ! -f "$tmp/$ASSET_NAME/install.sh" ]; then
-        say "الأرشيف مفيهوش مجلد $ASSET_NAME."
+        say "The archive has no $ASSET_NAME folder in it."
         exit 1
     fi
-    say "البصمة تمام. بثبّت من $tmp/$ASSET_NAME"
+    say "Checksum verified."
     if [ "$INSTALL_DEPS" -eq 1 ]; then
         NAVSOUNDS_BOOTSTRAPPED=1 bash "$tmp/$ASSET_NAME/install.sh" "$ACTION" --install-deps
     else
@@ -247,41 +247,47 @@ with open(path, "w", encoding="utf-8") as handle:
 PYEOF
 }
 
+# A path with $HOME shortened to ~, for the one line each step prints.
+short_path() {
+    case "$1" in
+        "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;;
+        *) printf '%s' "$1" ;;
+    esac
+}
+
 install_block() {
     for f in $FILES; do
         if [ ! -f "$HERE/$f" ]; then
-            say "فيه ملف ناقص جانب برنامج التثبيت: $f"
+            say "A file the installer needs is missing: $f"
             return 1
         fi
     done
     if [ ! -d "$HERE/packs" ]; then
-        say "مجلد الأصوات packs ناقص. فك الضغط من جديد وخلّي المجلد كامل."
+        say "The packs folder is missing. Unpack the archive again."
         return 1
     fi
     if ! command -v python3 >/dev/null 2>&1; then
-        say "بايثون مش متثبت. ثبّته الأول: sudo apt install -y python3"
+        say "Python 3 is not installed: sudo apt install -y python3"
         return 1
     fi
 
-    say "خطوة 1 من 7: فحص أوركا..."
+    # The first line names the version being installed, so a script can read it.
+    INSTALLING="$(addon_version "$HERE")"
+    say "Installing Navigation Sound Effects for Orca${INSTALLING:+ $INSTALLING}"
     if ! orca_binary; then
-        say "أوركا مش متثبت على الجهاز. الإضافة دي بتشتغل جوه أوركا."
-        say "ثبّته الأول: sudo apt install -y orca"
+        say "Orca is not installed, and this add-on runs inside it: sudo apt install -y orca"
         return 1
     fi
     ORCA_VERSION="$(orca_version)"
-    if [ -n "$ORCA_VERSION" ]; then
-        say "أوركا الموجود: $ORCA_VERSION"
+    if [ -z "$ORCA_VERSION" ]; then
+        say "Orca is installed, but its version could not be read"
+    elif version_supported "$ORCA_VERSION"; then
+        say "Orca $ORCA_VERSION (supported: $ORCA_MIN to $ORCA_MAX)"
     else
-        say "أوركا موجود، بس رقم النسخة مش مقروء."
-    fi
-    say "المدى المدعوم: أوركا $ORCA_MIN إلى $ORCA_MAX"
-    if [ -n "$ORCA_VERSION" ] && ! version_supported "$ORCA_VERSION"; then
-        say "تنبيه: النسخة دي خارج المدى المدعوم."
-        say "الإضافة هتشتغل باللي متاح، والسجل هيقول إيه اللي اتسجّل وإيه اللي لأ."
+        say "Orca $ORCA_VERSION is outside the supported range ($ORCA_MIN to $ORCA_MAX); it runs with what it has"
     fi
 
-    say "خطوة 2 من 7: فحص أدوات مساعدة..."
+    # The helper tools are checked silently: only a missing one is worth a line.
     MISSING=""
     command -v paplay >/dev/null 2>&1 || command -v pw-play >/dev/null 2>&1 \
         || command -v aplay >/dev/null 2>&1 || command -v play >/dev/null 2>&1 \
@@ -291,43 +297,45 @@ install_block() {
     python3 -c "import gi; gi.require_version('Atspi','2.0'); from gi.repository import Atspi" \
         >/dev/null 2>&1 || MISSING="$MISSING python3-pyatspi gir1.2-atspi-2.0"
     if [ -n "$MISSING" ]; then
-        say "حزم ناقصة:$MISSING"
         if [ "$INSTALL_DEPS" -eq 1 ] && [ -t 0 ] && command -v sudo >/dev/null 2>&1; then
-            say "هحاول أثبّتها. ممكن يطلب كلمة السر."
-            sudo apt-get install -y $MISSING || say "التثبيت فشل. جرّب بنفسك: sudo apt install -y$MISSING"
+            say "Installing the missing packages:$MISSING"
+            sudo apt-get install -y $MISSING \
+                || say "That failed. Run it yourself: sudo apt install -y$MISSING"
         else
-            say "ثبّتها بنفسك: sudo apt install -y$MISSING"
-            say "أو شغّل: bash install.sh install --install-deps"
+            say "Missing packages:$MISSING"
+            say "Install them with: sudo apt install -y$MISSING"
         fi
-    else
-        say "كل الأدوات المساعدة موجودة."
     fi
 
-    say "خطوة 3 من 7: نسخ الملفات..."
-    # بنمسح النسخة المثبتة كلها الأول. النسخ فوق القديمة بيسيب ملفات قديمة
-    # و__pycache__ قديم شغال.
+    # The installed copy is replaced whole: copying over the old one leaves old
+    # modules and a stale __pycache__ behind.
     rm -rf "$TARGET"
     mkdir -p "$TARGET"
     for f in $FILES; do
-        cp "$HERE/$f" "$TARGET/$f" || { say "مش قادر أنسخ $f"; return 1; }
+        cp "$HERE/$f" "$TARGET/$f" || { say "Cannot copy $f"; return 1; }
     done
-    # فحص المانيفست من غير أي حذف، وبعدين نسخ ملفات الأصوات الرسمية بس.
-    python3 "$HERE/packs_check.py" verify "$HERE" 2>&1 | sed 's/^/  /'
+    # The manifest is verified without deleting anything, then only the sounds
+    # it lists are copied. Both stay quiet unless one of them fails.
+    if ! python3 "$HERE/packs_check.py" verify "$HERE" >/dev/null 2>&1; then
+        python3 "$HERE/packs_check.py" verify "$HERE" || true
+        say "The sound files do not match packs.manifest."
+        return 1
+    fi
     mkdir -p "$TARGET/packs"
-    python3 "$HERE/packs_check.py" copy "$HERE" "$TARGET" 2>&1 | sed 's/^/  /'
-    if [ "${PIPESTATUS[0]}" -ne 0 ]; then
-        say "فيه مشكلة في ملفات الأصوات، شوف الرسائل فوق."
+    if ! python3 "$HERE/packs_check.py" copy "$HERE" "$TARGET" >/dev/null 2>&1; then
+        python3 "$HERE/packs_check.py" copy "$HERE" "$TARGET" || true
+        say "The sound files could not be copied."
         return 1
     fi
     for extra in Navigation-Sound-Effects-ar.txt LICENSE-navsounds-GPLv2.txt packs.manifest README.md CHANGELOG.md; do
         [ -f "$HERE/$extra" ] && cp "$HERE/$extra" "$TARGET/$extra"
     done
     chmod +x "$TARGET/navsounds_settings.py" "$TARGET/navsounds_explorer.py" "$TARGET/navsounds_doctor.py" 2>/dev/null
+    say "Files installed in $(short_path "$TARGET")"
 
-    say "خطوة 4 من 7: الربط بأوركا..."
     if [ -f "$CUST" ]; then
         BACKUP="$CUST.bak.$(date +%Y%m%d-%H%M%S)"
-        cp "$CUST" "$BACKUP" && say "عملت نسخة احتياطية من ملف تخصيص أوركا: $BACKUP"
+        cp "$CUST" "$BACKUP"
     fi
     strip_block
     {
@@ -344,18 +352,16 @@ install_block() {
         printf '%s\n' "$END"
     } >> "$CUST"
     if python3 -m py_compile "$CUST" 2>/dev/null; then
-        say "ملف تخصيص أوركا سليم."
+        say "Hooked into $(short_path "$CUST")"
     else
         if [ -n "${BACKUP:-}" ] && [ -f "${BACKUP:-}" ]; then
             cp "$BACKUP" "$CUST"
-            say "تحذير: ملف تخصيص أوركا اتكسر بعد التنضيف، فرجّعته زي ما كان من $BACKUP"
-            say "يعني الإضافة مش هتشتغل. ابعتلي الملف ده وشوف: bash install.sh doctor"
+            say "orca-customizations.py would not compile, so it was put back as it was; the add-on will not load until that is fixed"
         else
-            say "تحذير: ملف تخصيص أوركا فيه خطأ. شغّل: bash install.sh doctor"
+            say "orca-customizations.py has an error. Run: bash install.sh doctor"
         fi
     fi
 
-    say "خطوة 5 من 7: أوامر الإعدادات والاستكشاف..."
     mkdir -p "$BIN" "$(dirname "$DESKTOP_FILE")"
     {
         printf '%s\n' '#!/usr/bin/env bash'
@@ -371,52 +377,19 @@ install_block() {
         printf '%s\n' '[Desktop Entry]'
         printf '%s\n' 'Type=Application'
         printf '%s\n' 'Name=Navigation Sound Effects'
-        printf '%s\n' 'Comment=إعدادات أصوات التنقل لأوركا (Navigation Sound Effects)'
+        printf '%s\n' 'Comment=Settings for Navigation Sound Effects for Orca'
         printf '%s\n' "Exec=$BIN/navsounds-settings"
         printf '%s\n' 'Terminal=false'
         printf '%s\n' 'Categories=Settings;Accessibility;'
     } > "$DESKTOP_FILE"
 
-    say "خطوة 6 من 7: فحص الملفات المثبتة..."
-    if python3 "$TARGET/navsounds_doctor.py" >/tmp/navsounds-doctor.out 2>&1; then
-        say "الفحص مالقاش مشاكل."
-    else
-        say "الفحص لقى حاجة. شوف: bash install.sh doctor"
+    # The full check runs here, but it only speaks up when it found something.
+    if ! python3 "$TARGET/navsounds_doctor.py" >/dev/null 2>&1; then
+        say "The check found a problem: bash install.sh doctor"
     fi
-    rm -f /tmp/navsounds-doctor.out
 
-    say "خطوة 7 من 7: خلصنا."
-    INSTALLED="$(addon_version "$TARGET")"
-    if [ -n "$INSTALLED" ]; then
-        say "الإصدار المثبت: $INSTALLED في $TARGET"
-    else
-        say "تنبيه: مش قادر أقرا الإصدار المثبت. شوف: bash install.sh doctor"
-    fi
-    say "أوركا: ${ORCA_VERSION:-غير معروف} (المدعوم: $ORCA_MIN إلى $ORCA_MAX)"
-    python3 - "$TARGET" <<'PYEOF'
-import os
-import sys
-
-target = sys.argv[1]
-sys.path.insert(0, target)
-try:
-    import navsounds_core as core
-
-    status = core.arrow_status(core.load_config())
-    if status["path"]:
-        print("صوت الأسهم الحالي: %s" % os.path.basename(status["path"]))
-    else:
-        print("صوت الأسهم الحالي: auto، كل دور بياخد صوته")
-except Exception as error:
-    print("مش قادر أقرا صوت الأسهم: %s" % error)
-PYEOF
-    say "اقفل أوركا وافتحه من جديد عشان يحمّل الإضافة: orca --replace"
-    say "بعد كده Insert+Shift+M بيقفل أصوات العناصر ويفتحها، ولو ضغطته مرتين بيقفل أصوات الكتابة."
-    say "إعدادات: Insert+Shift+S، أو الأمر: navsounds-settings"
-    say "استكشاف الأصوات: Insert+Alt+L، أو الأمر: navsounds-explorer"
-    say ""
-    say "سجل الإضافة بيقول النسخة اللي اتقرت وإيه اللي اتسجّل:"
-    say "  ${XDG_CACHE_HOME:-\$HOME/.cache}/navsounds-orca/addon.log"
+    say "Restart Orca to load it: orca --replace"
+    say "Insert+Shift+M toggles the element sounds, Insert+Shift+S opens the settings."
     return 0
 }
 
@@ -424,16 +397,15 @@ remove_block() {
     strip_block
     rm -rf "$TARGET"
     rm -f "$BIN/navsounds-settings" "$BIN/navsounds-explorer" "$DESKTOP_FILE"
-    say "الإضافة اتشالت من أوركا."
-    say "إعداداتك وحزمك المستوردة زي ما هي في $CONFIG_DIR"
-    say "امسح المجلد ده بنفسك لو عايز تمسحهم كمان."
-    say "اعمل: orca --replace"
+    say "The add-on was removed from Orca."
+    say "Your settings and imported packs are still in $(short_path "$CONFIG_DIR"); delete that folder to remove them too."
+    say "Restart Orca: orca --replace"
 }
 
 parse_args "$@"
 
 if [ -n "$WANT_VERSION" ] && [ "$ACTION" != "install" ]; then
-    say "--version بيتستخدم مع install بس."
+    say "--version is only accepted with install."
     exit 1
 fi
 
@@ -466,7 +438,7 @@ case "$ACTION" in
             SCRIPT="$TARGET/navsounds_samples.py"
         fi
         if [ ! -f "$SCRIPT" ]; then
-            say "ملف الأصوات التجريبية مش موجود. فك الزيب من جديد."
+            say "The sample player is missing. Unpack the archive again."
             exit 1
         fi
         shift || true
@@ -488,8 +460,8 @@ sys.path.insert(0, root)
 try:
     import navsounds_core as core
 except Exception as error:
-    print("مش قادر أحمّل ملفات الإضافة: %s" % error)
-    print("شغّل الأمر من جوه مجلد navsounds-orca: cd ~/Downloads/navsounds-orca")
+    print("Cannot load the add-on's files: %s" % error)
+    print("Run this from inside the navsounds-orca folder: cd ~/Downloads/navsounds-orca")
     sys.exit(1)
 
 config = core.load_config()
@@ -521,17 +493,17 @@ def resolve(value):
 def show_status():
     status = core.arrow_status(core.load_config())
     if status["path"]:
-        print("صوت الأسهم الحالي: %s" % os.path.basename(status["path"]))
-        print("  الملف: %s" % status["path"])
+        print("Arrow sound: %s" % os.path.basename(status["path"]))
+        print("  File: %s" % status["path"])
     else:
-        print("صوت الأسهم الحالي: auto، كل دور بياخد صوته")
-    print("  الإعدادات: %s" % status["config"])
+        print("Arrow sound: auto, every role uses its own")
+    print("  Settings: %s" % status["config"])
 
 
 if not low:
     show_status()
-    print("أصوات العناصر في حزمة %s: %s" % (nav_pack, ", ".join(nav_files(nav_pack))))
-    print("ولو عايز صوت من حزمة تانية اكتب: حزمة/اسم، زي key1/type3")
+    print("Element sounds in pack %s: %s" % (nav_pack, ", ".join(nav_files(nav_pack))))
+    print("A sound from another pack is written pack/name, as in key1/type3")
     sys.exit(0)
 
 if low == "auto":
@@ -541,9 +513,9 @@ if low == "auto":
     except Exception:
         pass
     ok = core.save_config(config)
-    print("اتطبق: auto، رجع كل دور بياخد صوته" if ok else "فشل الحفظ")
+    print("Done: auto, every role uses its own sound again" if ok else "Could not save the settings")
     show_status()
-    print("الإضافة بتقرا الإعداد الجديد على طول. لو الصوت ما اتغيّرش: orca --replace")
+    print("The add-on picks the new setting up at once. If the sound does not change: orca --replace")
     sys.exit(0 if ok else 1)
 
 if low in ("folder", "folders"):
@@ -554,31 +526,31 @@ if low in ("folder", "folders"):
         names = set()
     name = core.folder_item_sound(names)
     if not name:
-        print("مفيش صوت مطابق لملفات المجلدات في حزمة %s" % nav_pack)
-        print("أصوات العناصر في الحزمة: %s" % ", ".join(sorted(names)))
+        print("No sound in pack %s matches folder items" % nav_pack)
+        print("Element sounds in the pack: %s" % ", ".join(sorted(names)))
         sys.exit(1)
     config["arrow_sound"] = name
     ok = core.save_config(config)
     if not ok:
-        print("فشل حفظ الإعدادات في %s" % core.config_path())
+        print("Could not save the settings in %s" % core.config_path())
         sys.exit(1)
     check = core.arrow_status(core.load_config())
     if check.get("value") != name:
-        print("اتحفظ بس القيمة اللي اتقرت مختلفة: %s" % check.get("value"))
+        print("Saved, but the value read back is different: %s" % check.get("value"))
         sys.exit(1)
-    print("اتطبق: صوت ملفات المجلدات هو %s" % name)
-    print("  الملف اللي هيشتغل: %s" % (check.get("path") or "مش موجود"))
-    print("  وده اللي بيشتغل في سطح المكتب والمجلدات والقوايم والشجر والتابات،")
-    print("  بسهم أو بتاب، على كل أدوار التنقل.")
-    print("  الإعدادات: %s" % check.get("config"))
-    print("ملف arrow.wav القديم لو موجود سايبه زي ما هو، ومش بيتقرا طول ما الإعداد اسم ملف.")
-    print("الإضافة بتقرا الإعداد الجديد على طول، مش محتاج تعيد التشغيل.")
+    print("Done: folder items now use %s" % name)
+    print("  The file that will play: %s" % (check.get("path") or "missing"))
+    print("  This covers the desktop, folders, menus, trees and tabs, by arrow or by Tab,")
+    print("  on every navigation role.")
+    print("  Settings: %s" % check.get("config"))
+    print("An old arrow.wav is left where it is and is not read while a file name is set.")
+    print("The add-on picks the new setting up at once; no restart needed.")
     sys.exit(0)
 
 source = resolve(low)
 if not source:
-    print("مفيش ملف بالاسم ده: %s" % name)
-    print("أصوات العناصر في حزمة %s: %s" % (nav_pack, ", ".join(nav_files(nav_pack))))
+    print("No file by that name: %s" % name)
+    print("Element sounds in pack %s: %s" % (nav_pack, ", ".join(nav_files(nav_pack))))
     sys.exit(1)
 
 target = core.custom_arrow_path()
@@ -586,26 +558,26 @@ try:
     os.makedirs(os.path.dirname(target), exist_ok=True)
     shutil.copyfile(source, target)
 except Exception as error:
-    print("فشل نسخ الملف: %s" % error)
+    print("Could not copy the file: %s" % error)
     sys.exit(1)
 
 config["arrow_sound"] = "custom"
 ok = core.save_config(config)
 if not ok:
-    print("فشل حفظ الإعدادات في %s" % core.config_path())
-    print("شوف: bash install.sh doctor")
+    print("Could not save the settings in %s" % core.config_path())
+    print("See: bash install.sh doctor")
     sys.exit(1)
 
 # تأكيد بالقراءة من الملف نفسه، مش من الذاكرة
 check = core.arrow_status(core.load_config())
 if not check["path"] or not os.path.isfile(check["path"]):
-    print("اتحفظ بس الملف مش موجود في مكان القراءة: %s" % check["path"])
+    print("Saved, but the file is not where the add-on reads it: %s" % check["path"])
     sys.exit(1)
 
-print("اتطبق: %s" % os.path.basename(check["path"]))
-print("  الملف اللي هيشتغل: %s" % check["path"])
-print("  الإعدادات: %s" % check["config"])
-print("الإضافة بتقرا الإعداد الجديد على طول، مش محتاج تعيد التشغيل.")
+print("Done: %s" % os.path.basename(check["path"]))
+print("  The file that will play: %s" % check["path"])
+print("  Settings: %s" % check["config"])
+print("The add-on picks the new setting up at once; no restart needed.")
 sys.exit(0)
 PYEOF
         ;;
@@ -629,15 +601,15 @@ config = core.load_config()
 config["verbose_log"] = wanted
 ok = core.save_config(config)
 if not ok:
-    print("فشل: مش قادر أكتب الإعدادات")
+    print("Failed: cannot write the settings")
     raise SystemExit(1)
-print("السجل الكثيف: " + ("مفتوح" if wanted else "مقفول"))
-print("الملف: " + core.config_path())
+print("Verbose log: " + ("on" if wanted else "off"))
+print("File: " + core.config_path())
 if wanted:
-    print("بعد التشخيص رجّعه مقفول: bash install.sh quiet")
+    print("When you are done: bash install.sh quiet")
 else:
-    print("الأخطاء بس هي اللي بتتكتب. لو احتجت تشخيص: bash install.sh loud")
-print("مش محتاج تعيد تشغيل أوركا.")
+    print("Only errors are written now. For a diagnosis: bash install.sh loud")
+print("No restart needed.")
 PYEOF
         ;;
 
@@ -652,71 +624,71 @@ PYEOF
     debug)
         LOG="${XDG_CACHE_HOME:-$HOME/.cache}/navsounds-orca/addon.log"
         CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/navsounds-orca/config.json"
-        say "١) حالة الإعدادات"
+        say "1) Settings"
         if [ -f "$CONFIG" ]; then
             python3 - "$CONFIG" <<'PYEOF'
 import json, sys
 try:
     data = json.load(open(sys.argv[1], encoding="utf-8"))
 except Exception as error:
-    print("   مش قادر أقرا الإعدادات: %s" % error)
+    print("   Cannot read the settings: %s" % error)
     raise SystemExit
-keys = [("enabled", "المفتاح الكلي"), ("element_sounds", "أصوات العناصر"),
-        ("arrow_nav_sounds", "أصوات الأسهم"), ("typing_sounds", "أصوات الكتابة"),
-        ("nav_pack", "حزمة العناصر"), ("typing_pack", "حزمة الكتابة"),
-        ("volume", "الصوت")]
+keys = [("enabled", "Master switch"), ("element_sounds", "Element sounds"),
+        ("arrow_nav_sounds", "Arrow sounds"), ("typing_sounds", "Typing sounds"),
+        ("nav_pack", "Element pack"), ("typing_pack", "Typing pack"),
+        ("volume", "Volume"), ("language", "Language")]
 for key, label in keys:
-    print("   %s: %s" % (label, data.get(key, "مش محدد")))
+    print("   %s: %s" % (label, data.get(key, "not set")))
 PYEOF
         else
-            say "   مفيش ملف إعدادات، يعني الافتراضي شغال."
+            say "   No settings file, so the defaults are in use."
         fi
 
         say ""
-        say "٢) السجل"
+        say "2) Log"
         if [ -f "$LOG" ]; then
-            say "   الملف: $LOG"
-            say "   عدد سطور التركيز: $(grep -c 'تركيز:' "$LOG" 2>/dev/null | head -1)"
-            say "   عدد سطور الأسهم: $(grep -c 'مؤشر:' "$LOG" 2>/dev/null | head -1)"
-            say "   عدد سطور الكتابة: $(grep -c 'كتابة:' "$LOG" 2>/dev/null | head -1)"
-            say "   عدد سطور الاختيار: $(grep -c 'اختيار:' "$LOG" 2>/dev/null | head -1)"
+            say "   File: $LOG"
+            say "   Focus lines: $(grep -c 'تركيز:' "$LOG" 2>/dev/null | head -1)"
+            say "   Arrow lines: $(grep -c 'مؤشر:' "$LOG" 2>/dev/null | head -1)"
+            say "   Typing lines: $(grep -c 'كتابة:' "$LOG" 2>/dev/null | head -1)"
+            say "   Selection lines: $(grep -c 'اختيار:' "$LOG" 2>/dev/null | head -1)"
             say ""
-            say "   سطور التحميل والاختصارات (من أول تشغيل):"
-            say "   منها بنعرف مفتاح أوركا الفعلي وهل الاختصار اتسجل ولا لأ."
-            grep -E 'تحميل:|اختصار:' "$LOG" | tail -20 | sed 's/^/     /' || say "     مفيش"
+            say "   Load and shortcut lines (from the first start):"
+            say "   They show Orca's real modifier and whether the shortcut went in."
+            grep -E 'تحميل:|اختصار:' "$LOG" | tail -20 | sed 's/^/     /' || say "     none"
             say ""
-            say "   آخر ١٠ حالات تركيز (التاب والتقييم):"
-            say "   كل سطر: الدور، الحالات الخام اللي أتسبي رجّعها، الصوت، الملف، السبب."
-            grep 'تركيز:' "$LOG" | tail -10 | sed 's/^/     /' || say "     مفيش"
+            say "   Last 10 focus events (Tab and the decision):"
+            say "   Each line: the role, the raw states Atspi gave, the sound, the file, the reason."
+            grep 'تركيز:' "$LOG" | tail -10 | sed 's/^/     /' || say "     none"
             say ""
-            say "   آخر ١٠ سطور صوت الأسهم (وضع مدير الملفات):"
-            say "   كل سطر: الدور، الصوت اللي اتشغّل، ولو اتشال السبب."
-            grep 'مدير ملفات:' "$LOG" | tail -10 | sed 's/^/     /' || say "     مفيش"
+            say "   Last 10 arrow-sound lines (file-manager mode):"
+            say "   Each line: the role, the sound that played, and the reason when it was skipped."
+            grep 'مدير ملفات:' "$LOG" | tail -10 | sed 's/^/     /' || say "     none"
             say ""
-            say "   سطر صوت الأسهم وقت التحميل:"
-            grep 'صوت الأسهم =' "$LOG" | tail -3 | sed 's/^/     /' || say "     مفيش"
+            say "   The arrow-sound line written at load:"
+            grep 'صوت الأسهم =' "$LOG" | tail -3 | sed 's/^/     /' || say "     none"
             say ""
-            say "   آخر ١٠ ضغطات كتابة (الديليت والمسافة):"
-            grep 'كتابة:' "$LOG" | tail -10 | sed 's/^/     /' || say "     مفيش"
+            say "   Last 10 typing presses (Delete and Space):"
+            grep 'كتابة:' "$LOG" | tail -10 | sed 's/^/     /' || say "     none"
             say ""
-            say "   آخر ١٠ حركات بالأسهم:"
-            grep 'مؤشر:' "$LOG" | tail -10 | sed 's/^/     /' || say "     مفيش"
+            say "   Last 10 arrow movements:"
+            grep 'مؤشر:' "$LOG" | tail -10 | sed 's/^/     /' || say "     none"
             say ""
-            say "   آخر ١٠ أحداث اختيار (مدير الملفات والقوايم):"
-            grep 'اختيار:' "$LOG" | tail -10 | sed 's/^/     /' || say "     مفيش"
+            say "   Last 10 selection events (file manager and menus):"
+            grep 'اختيار:' "$LOG" | tail -10 | sed 's/^/     /' || say "     none"
             say ""
-            say "   آخر ٢٠ سطر من السجل زي ما هم:"
+            say "   The last 20 log lines as they are:"
             tail -20 "$LOG" | sed 's/^/     /'
         else
-            say "   مفيش سجل لسه في $LOG"
-            say "   ده معناه إن الإضافة ماشتغلتش جوه أوركا من بعد آخر تشغيل."
-            say "   شغل: orca --replace وبعدين دوس تاب وديليت وشوف السجل تاني."
+            say "   No log yet in $LOG"
+            say "   That means the add-on has not run inside Orca since the last start."
+            say "   Run: orca --replace, then press Tab and Delete and look again."
         fi
         ;;
 
     restart)
         LOG="${XDG_CACHE_HOME:-$HOME/.cache}/navsounds-orca/addon.log"
-        say "هعيد تشغيل أوركا عشان يحمّل الإضافة من الأول..."
+        say "Restarting Orca so it loads the add-on from the start..."
         if pgrep -x orca >/dev/null 2>&1; then
             pkill -x orca 2>/dev/null
             sleep 3
@@ -724,47 +696,47 @@ PYEOF
         setsid nohup orca --replace </dev/null >/dev/null 2>&1 &
         sleep 8
         if ! pgrep -x orca >/dev/null 2>&1; then
-            say "أوركا مارجعش، بحاول تاني..."
+            say "Orca did not come back, trying once more..."
             setsid nohup orca </dev/null >/dev/null 2>&1 &
             sleep 6
         fi
         if pgrep -x orca >/dev/null 2>&1; then
-            say "أوركا شغال."
+            say "Orca is running."
         else
-            say "تحذير: أوركا مش شغال. شغّله بنفسك: orca --replace"
+            say "Orca is not running. Start it yourself: orca --replace"
         fi
         if [ -f "$LOG" ]; then
             say ""
-            say "أول ٣ سطور في السجل:"
+            say "First 3 log lines:"
             head -3 "$LOG" | sed 's/^/  /'
             say ""
-            say "آخر ٣ سطور في السجل:"
+            say "Last 3 log lines:"
             tail -3 "$LOG" | sed 's/^/  /'
         else
-            say "مفيش سجل لسه. الإضافة مش بتحمّل، شوف: bash install.sh doctor"
+            say "No log yet, so the add-on is not loading. See: bash install.sh doctor"
         fi
         ;;
 
     status)
         INSTALLED="$(addon_version "$TARGET")"
-        say "الإضافة: ${INSTALLED:-مش متثبتة}"
+        say "Add-on: ${INSTALLED:-not installed}"
         ORCA_VERSION="$(orca_version)"
-        say "أوركا: ${ORCA_VERSION:-غير معروف} (المدعوم: $ORCA_MIN إلى $ORCA_MAX)"
+        say "Orca: ${ORCA_VERSION:-unknown} (supported: $ORCA_MIN to $ORCA_MAX)"
         for f in $FILES; do
-            [ -f "$TARGET/$f" ] && say "موجود: $f" || say "ناقص: $f"
+            [ -f "$TARGET/$f" ] && say "  ok: $f" || say "  missing: $f"
         done
-        [ -d "$TARGET/packs" ] && say "الأصوات: موجودة" || say "الأصوات: ناقصة"
+        [ -d "$TARGET/packs" ] && say "Sounds: present" || say "Sounds: missing"
         if [ -f "$CUST" ] && grep -qF "$BEGIN" "$CUST"; then
-            say "الربط بأوركا: تمام"
+            say "Hook in orca-customizations.py: in place"
         else
-            say "الربط بأوركا: مش موجود"
+            say "Hook in orca-customizations.py: missing"
         fi
-        [ -f "$BIN/navsounds-settings" ] && say "أمر الإعدادات: موجود" || say "أمر الإعدادات: ناقص"
-        [ -f "$BIN/navsounds-explorer" ] && say "أمر الاستكشاف: موجود" || say "أمر الاستكشاف: ناقص"
+        [ -f "$BIN/navsounds-settings" ] && say "Settings command: present" || say "Settings command: missing"
+        [ -f "$BIN/navsounds-explorer" ] && say "Explorer command: present" || say "Explorer command: missing"
         if [ -f "$CONFIG_DIR/config.json" ]; then
-            say "ملف الإعدادات: $CONFIG_DIR/config.json"
+            say "Settings file: $CONFIG_DIR/config.json"
         else
-            say "ملف الإعدادات: لسه مافيش"
+            say "Settings file: none yet"
         fi
         if [ -f "$CONFIG_DIR/config.json" ]; then
             python3 - "$CONFIG_DIR/config.json" <<'PYEOF'
@@ -774,12 +746,12 @@ try:
 except Exception:
     raise SystemExit
 verbose = data.get("verbose_log", False)
-print("السجل الكثيف: " + ("مفتوح" if verbose else "مقفول (الافتراضي)"))
+print("Verbose log: " + ("on" if verbose else "off (the default)"))
 PYEOF
         else
-            say "السجل الكثيف: مقفول (الافتراضي)"
+            say "Verbose log: off (the default)"
         fi
-        say "للفحص الكامل: bash install.sh doctor"
+        say "For the full check: bash install.sh doctor"
         ;;
 
     *)

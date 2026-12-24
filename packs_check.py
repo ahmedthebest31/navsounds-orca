@@ -188,17 +188,17 @@ def main(argv):
     if action == "verify":
         extra, missing, wrong = verify(root)
         for rel in extra:
-            print("مشكلة: ملف مش في القايمة الرسمية: %s" % rel)
+            print("problem: a file that is not in the manifest: %s" % rel)
         for rel in missing:
-            print("مشكلة: ملف رسمي ناقص: %s" % rel)
+            print("problem: a manifest file is missing: %s" % rel)
         for rel in wrong:
-            print("مشكلة: بصمة مختلفة: %s" % rel)
+            print("problem: a different checksum: %s" % rel)
         tagged_files = tagged(root)
         for rel, names in tagged_files:
-            print("مشكلة: ميتاداتا في ملف صوت: %s (%s)" % (rel, ", ".join(names)))
+            print("problem: metadata in a sound file: %s (%s)" % (rel, ", ".join(names)))
         total = len(read_manifest(root))
-        print("الملفات الرسمية: %d، الزيادة: %d، الناقص: %d، البصمات الغلط: %d،"
-              " فيها ميتاداتا: %d"
+        print("manifest files: %d, extra: %d, missing: %d, wrong checksum: %d,"
+              " with metadata: %d"
               % (total, len(extra), len(missing), len(wrong), len(tagged_files)))
         return 0 if not (extra or missing or wrong or tagged_files) else 1
     if action == "copy":
@@ -208,19 +208,19 @@ def main(argv):
         dst = argv[3]
         copied, missing, wrong = copy(root, dst)
         for rel in missing:
-            print("ملف رسمي ناقص في المصدر: %s" % rel)
+            print("a manifest file is missing from the source: %s" % rel)
         for rel in wrong:
-            print("بصمة مختلفة بعد النسخ: %s" % rel)
-        print("الملفات الرسمية: %d، اتنسخوا: %d، الناقص: %d، البصمات الغلط: %d"
+            print("a different checksum after copying: %s" % rel)
+        print("manifest files: %d, copied: %d, missing: %d, wrong checksum: %d"
               % (len(read_manifest(root)), copied, len(missing), len(wrong)))
         return 0 if not (missing or wrong) else 1
     if action == "strip":
         files, names = strip_all(root)
-        print("اتشالت الميتاداتا من %d ملف (%d جزء)" % (files, len(names)))
+        print("metadata removed from %d file(s) (%d chunk(s))" % (files, len(names)))
         return 0
 
     if action == "make":
-        print("اتكتب المانيفست بعدد %d ملف" % make(root))
+        print("manifest written with %d file(s)" % make(root))
         return 0
     print(__doc__.strip())
     return 2
