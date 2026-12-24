@@ -31,6 +31,8 @@ import tempfile
 import time
 import wave
 import zipfile
+
+import navsounds_strings as strings
 import wav_meta
 
 # Based on Navigation Sound Effects 2.3.0 for NVDA.
@@ -99,6 +101,8 @@ DEFAULTS = {
     "sound_player": "",            # فاضي يعني اختيار تلقائي
     # لاعب واحد بيفضل مفتوح بدل عملية جديدة لكل صوت.
     "streaming_player": True,
+    # لغة الواجهة والكلام: "auto" معناها لغة سطح المكتب.
+    "language": strings.DEFAULT_CHOICE,
     # الكتابة الكثيفة في السجل: مفتوحة وقت التشخيص بس.
     # مقفولة افتراضيًا عشان الإضافة ماتكتبش على القرص مع كل ضغطة.
     "verbose_log": False,
@@ -112,44 +116,37 @@ SHORTCUTS = {
     "insert_shift_m": {
         "mask": "orca_shift",
         "text": "Insert+Shift+M",
-        "text_ar": "إنزر + Shift + M",
     },
     # اختصار نافذة الإعدادات اللي خالد طلبه: Insert+Shift+S.
     "insert_shift_s": {
         "mask": "orca_shift",
         "text": "Insert+Shift+S",
-        "text_ar": "إنزر + Shift + S",
     },
     "insert_alt_s": {
         "mask": "orca_alt",
         "keycode": 39,
         "text": "Insert+Alt+S",
-        "text_ar": "إنزر + Alt + S",
     },
     "insert_alt_shift_s": {
         "mask": "orca_alt_shift",
         "keycode": 39,
         "text": "Insert+Alt+Shift+S",
-        "text_ar": "إنزر + Alt + Shift + S",
     },
     "insert_ctrl_alt_s": {
         "mask": "orca_ctrl_alt",
         "keycode": 39,
         "text": "Insert+Ctrl+Alt+S",
-        "text_ar": "إنزر + Ctrl + Alt + S",
     },
     "insert_alt_shift_n": {
         "mask": "orca_alt_shift",
         "keycode": 57,
         "text": "Insert+Alt+Shift+N",
-        "text_ar": "إنزر + Alt + Shift + N",
     },
     # اختصار استكشاف الأصوات
     "insert_alt_l": {
         "mask": "orca_alt",
         "keycode": 46,
         "text": "Insert+Alt+L",
-        "text_ar": "إنزر + Alt + L",
     },
 }
 
@@ -231,6 +228,8 @@ def normalize(config):
     result["mouse_delay_ms"] = _as_int(
         result["mouse_delay_ms"], DEFAULTS["mouse_delay_ms"], 50, 3000)
 
+    if result["language"] not in strings.CHOICES:
+        result["language"] = strings.DEFAULT_CHOICE
     if result["double_press"] not in ("typing", "role"):
         result["double_press"] = DEFAULTS["double_press"]
     if result["toggle_shortcut"] not in SHORTCUTS:
@@ -993,6 +992,7 @@ class SoundEngine(object):
         return ok
 
     def reload(self):
+        strings.set_language(self.config.get("language", strings.DEFAULT_CHOICE))
         nav_dir = resolve_pack_dir("nav", self.config.get("nav_pack"))
         typing_dir = resolve_pack_dir("typing", self.config.get("typing_pack"))
         self._nav_sounds = sound_files(nav_dir)

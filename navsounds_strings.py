@@ -16,18 +16,29 @@
 # this program; if not, write to the Free Software Foundation, Inc.,
 # 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 
-"""Every user-facing string in one place.
+"""Every user-facing string in one place, in English and in Arabic.
 
-The names here are the ones NVDA uses, so someone coming from the Windows
+The English names are the ones NVDA uses, so someone coming from the Windows
 add-on hears the same words: "check box", "edit", "tree view item", not this
-port's own vocabulary.
+port's own vocabulary. The Arabic ones follow NVDA's Arabic translation of the
+same roles and states wherever it has one, and Modern Standard Arabic
+everywhere else.
 
 Nothing outside this file should hold a user-facing literal. The code asks for
-a key, so a language layer can be added later by adding one dictionary to
-LANGUAGES and setting LANGUAGE, without touching a single call site.
+a key, and the language is chosen once, from the settings file or from the
+desktop's own language, so a call site never has to know which language is
+active.
 """
 
+import os
+
+# The language in use. It is set from the settings file when the add-on loads
+# and whenever the settings are saved, never written to directly.
 LANGUAGE = "en"
+
+# What the settings file may hold: "auto" follows the desktop.
+CHOICES = ("auto", "en", "ar")
+DEFAULT_CHOICE = "auto"
 
 ROLES = {
 	"push_button": "button",
@@ -101,6 +112,10 @@ STATES = {
 MESSAGES = {
 	"settings.title": "Navigation Sound Effects for Orca, version {version}. Every change is saved to the settings file.",
 	"settings.config_path": "Settings file: {path}",
+	"settings.language": "Language:",
+	"settings.language_auto": "Automatic (system language)",
+	"settings.language_en": "English",
+	"settings.language_ar": "Arabic",
 	"settings.import": "Import a pack from a zip file",
 	"settings.cancel": "Cancel",
 	"settings.save": "Save",
@@ -175,7 +190,213 @@ MESSAGES = {
 	"speak.explorer_opened": "Sound explorer opened",
 }
 
-LANGUAGES = {"en": {"roles": ROLES, "states": STATES, "messages": MESSAGES}}
+# The Arabic tables use the same keys as the English ones, so a key added in
+# one language and forgotten in the other is caught by the tests.
+ROLES_AR = {
+	"push_button": "زر",
+	"toggle_button": "زر تبديل",
+	"button": "زر",
+	"check_box": "مربع تحديد",
+	"radio_button": "زر اختيار",
+	"combo_box": "صندوق خيارات",
+	"link": "رابط",
+	"visited": "رابط تمت زيارته",
+	"heading": "رأس موضوع",
+	"list_item": "عنصر قائمة",
+	"tree_item": "عنصر عرض شجري",
+	"menu_item": "عنصر قائمة",
+	"check_menu_item": "تحديد عنصر قائمة",
+	"radio_menu_item": "زر اختيار عنصر قائمة",
+	"page_tab": "علامة تبويب",
+	"table": "جدول",
+	"table_cell": "خلية جدول",
+	"slider": "شريط سحب",
+	"spin_button": "زر سردي",
+	"entry": "تحرير",
+	"password_text": "مربع تحرير كلمة المرور",
+	"terminal": "طرفية",
+	"text": "نص",
+	"static": "نص",
+	"paragraph": "فقرة",
+	"icon": "أيقونة",
+	"dialog": "محاورة",
+	"alert": "تنبيه",
+	"status_bar": "شريط الحالة",
+	"progress_bar": "شريط التقدم",
+	"tool_tip": "رسالة إرشادية",
+	"editbar": "شريط التحرير",
+	"tree": "عرض شجري",
+	"column_header": "رأس العمود",
+	"table_row": "صف جدول",
+	"row_header": "رأس الصف",
+	"push_button_menu": "زر قائمة",
+	"tearoff_menu_item": "عنصر قائمة مختصرة",
+	"tree_table": "جدول شجري",
+	"document_frame": "مستند",
+	"document_web": "مستند",
+	"document_text": "مستند",
+	"document_email": "مستند",
+	"document_presentation": "مستند",
+	"document_spreadsheet": "مستند",
+}
+
+STATES_AR = {
+	"checked": "محدد",
+	"not_checked": "غير محدد",
+	"pressed": "مضغوط",
+	"not_pressed": "غير مضغوط",
+	"half_pressed": "مضغوط جزئيًا",
+	"expanded": "موسّع",
+	"collapsed": "مطوي",
+	"selected": "مُحدَّد",
+	"not_selected": "غير محدد",
+	"focused": "نشط",
+	"focusable": "قابل للتركيز",
+	"editable": "يمكن تحريره",
+	"read_only": "للقراءة فقط",
+	"required": "مطلوب",
+	"invalid_entry": "إدخال خاطئ",
+	"unavailable": "غير متاح",
+	"visited": "تمت زيارته",
+	"has_popup": "له قائمة منبثقة",
+}
+
+MESSAGES_AR = {
+	"settings.title": "أصوات التنقل لأوركا، الإصدار {version}. كل تغيير يُحفظ في ملف الإعدادات.",
+	"settings.config_path": "ملف الإعدادات: {path}",
+	"settings.language": "اللغة:",
+	"settings.language_auto": "تلقائي (لغة النظام)",
+	"settings.language_en": "الإنجليزية",
+	"settings.language_ar": "العربية",
+	"settings.import": "استيراد حزمة من ملف zip",
+	"settings.cancel": "إلغاء",
+	"settings.save": "حفظ",
+	"settings.open": "فتح",
+	"settings.zip_files": "ملفات zip",
+	"settings.chooser_title": "اختر ملف حزمة أصوات بصيغة zip",
+	"settings.section.elements": "أصوات العناصر",
+	"settings.master": "الأصوات مفعّلة (المفتاح الرئيسي)",
+	"settings.pack": "حزمة الأصوات:",
+	"settings.preview": "معاينة",
+	"settings.element_sounds": "تشغيل أصوات العناصر",
+	"settings.arrow_sounds": "أصوات التنقل بالأسهم داخل المحتوى",
+	"settings.say_roles": "نطق اسم الدور مع الصوت",
+	"settings.say_states": "نطق حالة العنصر مع الصوت",
+	"settings.store": "فتح متجر الأصوات",
+	"settings.themes_folder": "فتح مجلد الحزم المستوردة",
+	"settings.bundled_folder": "فتح مجلد الأصوات المرفقة",
+	"settings.explorer": "مستكشف الأصوات: اسمع كل دور",
+	"settings.volume": "مستوى الصوت:",
+	"settings.mouse": "أصوات مرور مؤشر الفأرة",
+	"settings.mouse_delay": "تأخير صوت الفأرة (بالمللي ثانية):",
+	"settings.section.typing": "أصوات الكتابة",
+	"settings.typing_sounds": "تشغيل أصوات الكتابة",
+	"settings.typing_pack": "حزمة الكتابة:",
+	"settings.typing_text_only": "أصوات الكتابة في حقول النص فقط",
+	"settings.section.shortcut": "الاختصار",
+	"settings.shortcut": "اختصار التشغيل والإيقاف:",
+	"settings.double": "الضغط مرتين يقوم بـ:",
+	"settings.double.typing": "تبديل أصوات الكتابة (كما في NVDA)",
+	"settings.double.role": "نطق دور العنصر الحالي",
+	"settings.shortcut_note": "إذا غيّرت الاختصار، فأغلق أوركا وافتحه من جديد (orca --replace) حتى يسري. فتح هذه الإعدادات من داخل أوركا: {settings}. مستكشف الأصوات من داخل أوركا: {explorer}.",
+	"settings.imported_pack": "{title} (مستوردة)",
+	"settings.import_done": "أُضيفت الحزمة {name} وفيها {count} صوتًا لأصوات {kind}.",
+	"settings.import_cleaned": " أُزيلت البيانات الوصفية من {count} ملفًا.",
+	"settings.import_press_save": " اضغط حفظ.",
+	"settings.kind.elements": "العناصر",
+	"settings.kind.typing": "الكتابة",
+	"settings.empty_pack": "لا توجد أصوات في هذه الحزمة.",
+	"settings.empty_typing": "لا توجد أصوات في حزمة الكتابة هذه.",
+	"settings.store_opened": "فُتح متجر الأصوات في المتصفح.",
+	"settings.store_failed": "تعذّر فتح المتجر. العنوان: {url}",
+	"settings.themes_opened": "فُتح مجلد الحزم المستوردة.",
+	"settings.bundled_opened": "فُتح مجلد الأصوات المرفقة.",
+	"settings.folder_failed": "تعذّر فتح المجلد: {error}",
+	"settings.explorer_failed": "تعذّر فتح مستكشف الأصوات: {error}",
+	"settings.import_failed": "فشل الاستيراد: {error}",
+	"settings.ask_kind": "هل تحتوي هذه الحزمة على أصوات عناصر أم أصوات كتابة؟",
+	"settings.ask_elements": "أصوات العناصر",
+	"settings.ask_typing": "أصوات الكتابة",
+	"settings.saved_status": "حُفظت الإعدادات.",
+	"settings.saved": "حُفظت الإعدادات.\nأصوات العناصر: {nav}\nأصوات الكتابة: {typing}",
+	"settings.save_failed_status": "تعذّرت كتابة ملف الإعدادات: {path}",
+	"settings.save_failed": "تعذّرت كتابة ملف الإعدادات في:\n{path}\n\nغالبًا الملف أو المجلد ليس ملكك. جرّب هذا الأمر في الطرفية:\n{sudo}",
+	"explorer.title": "مستكشف الأصوات - أصوات التنقل",
+	"explorer.hint": "تنقّل في القائمة بالسهمين أعلى وأسفل. تسمع اسم الدور، ثم الصوت الذي تشغّله الحزمة له. اضغط Enter لإعادة تشغيله.",
+	"explorer.pack": "الحزمة:",
+	"explorer.column": "الدور",
+	"explorer.replay": "إعادة التشغيل",
+	"explorer.close": "إغلاق",
+	"explorer.playing": "{name}: يشغّل الصوت {sound}",
+	"explorer.no_sound": "{name}: لا يوجد صوت في هذه الحزمة",
+	"explorer.state_playing": "الحالة {name}: تشغّل الصوت {sound}",
+	"explorer.state_no_sound": "الحالة {name}: لا يوجد صوت في هذه الحزمة",
+	"explorer.summary": "الحزمة {pack}: {total} دورًا وحالة، منها {with_sound} لها صوت و{silent} صامتة.",
+	"speak.elements_on": "أصوات العناصر مفعّلة",
+	"speak.elements_off": "أصوات العناصر متوقفة",
+	"speak.typing_on": "أصوات الكتابة مفعّلة",
+	"speak.typing_off": "أصوات الكتابة متوقفة",
+	"speak.no_element": "لا يمكن تحديد العنصر الحالي",
+	"speak.settings_missing": "ملف الإعدادات غير موجود",
+	"speak.explorer_missing": "ملف مستكشف الأصوات غير موجود",
+	"speak.explorer_opened": "فُتح مستكشف الأصوات",
+}
+
+LANGUAGES = {
+	"en": {"roles": ROLES, "states": STATES, "messages": MESSAGES},
+	"ar": {"roles": ROLES_AR, "states": STATES_AR, "messages": MESSAGES_AR},
+}
+
+
+def _code(value):
+	"""The language a locale string asks for, as "ar", "en" or ""."""
+	text = (value or "").strip().lower()
+	if not text or text in ("c", "posix"):
+		return ""
+	# ar_EG.UTF-8@euro and LANGUAGE=ar:en are both common shapes.
+	text = text.split(":")[0].split(".")[0].split("@")[0]
+	if not text:
+		return ""
+	return "ar" if text.startswith("ar") else "en"
+
+
+def system_language():
+	"""The desktop's language, as "ar" or "en". Arabic only when asked for."""
+	for name in ("LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"):
+		code = _code(os.environ.get(name))
+		if code:
+			return code
+	try:
+		import locale
+
+		code = _code(locale.setlocale(locale.LC_MESSAGES))
+	except Exception:
+		code = ""
+	return code or "en"
+
+
+def resolve(choice):
+	"""The language code a settings value means, "auto" following the desktop."""
+	if choice in LANGUAGES:
+		return choice
+	return system_language()
+
+
+def set_language(choice):
+	"""Chooses the language for everything this file returns."""
+	global LANGUAGE
+	LANGUAGE = resolve(choice)
+	return LANGUAGE
+
+
+def language():
+	"""The language code in use."""
+	return LANGUAGE
+
+
+def is_rtl():
+	"""True when the language is written right to left."""
+	return LANGUAGE == "ar"
 
 
 def _table(kind):

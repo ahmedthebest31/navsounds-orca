@@ -157,6 +157,24 @@ class EngineTests(unittest.TestCase):
         self.assertFalse(config["mouse_sounds"])
         self.assertEqual(config["volume"], 100)
 
+    def test_the_language_defaults_to_the_desktop(self):
+        self.assertEqual(self.core.load_config()["language"], "auto")
+
+    def test_a_saved_language_survives_and_a_bad_one_is_dropped(self):
+        for wanted, expected in (("ar", "ar"), ("en", "en"),
+                                 ("auto", "auto"), ("klingon", "auto")):
+            config = self.core.normalize({"language": wanted})
+            self.assertEqual(config["language"], expected, wanted)
+
+    def test_the_engine_applies_the_saved_language(self):
+        import navsounds_strings as strings
+
+        self.core.save_config({"language": "ar"})
+        self.core.SoundEngine()
+        self.assertEqual(strings.language(), "ar")
+        self.core.save_config({"language": "en"})
+        strings.set_language("en")
+
     def test_old_suppress_setting_is_migrated(self):
         path = pathlib.Path(self.core.config_path())
         path.parent.mkdir(parents=True, exist_ok=True)
